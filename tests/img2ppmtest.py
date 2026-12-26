@@ -46,7 +46,7 @@ def main():
         tmp = Path(t)
         (tmp / 'host.c').write_text(HOST)
         exe = tmp / 'img2ppmtest'
-        subprocess.run(['gcc', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-builtin', '-DXII_AMD64', '-I' + str(ROOT / 'tests/host'), '-I' + str(ROOT),
+        subprocess.run(['gcc', '-O1', '-g', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-fno-builtin', '-I' + str(ROOT / 'tests/host'), '-I' + str(ROOT),
                         str(tmp / 'host.c'), str(ROOT / 'user/img2ppm.c'), str(ROOT / 'user/rt.c'), '-o', str(exe)], check=True)
         base = Image.new('RGB', (13, 7))
         for y in range(7):

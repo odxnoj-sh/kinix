@@ -33,3 +33,17 @@
  		}
  	}
  
+--- a/lex.c
++++ b/lex.c
+@@ -1241,10 +1241,7 @@
+ 			cp++;
+ 			if (!*cp)
+ 				break;
+-			/* Expand \h and \$ for both, sh(1) and ksh(1) */
+-			if (Flag(FSH) && !(*cp == 'h' || *cp == 'p'))
+-				snprintf(strbuf, sizeof strbuf, "\\%c", *cp);
+-			else switch (*cp) {
++			switch (*cp) {
+ 			case 'a':	/* '\' 'a' bell */
+ 				strbuf[0] = '\007';
+ 				strbuf[1] = '\0';

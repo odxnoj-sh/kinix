@@ -49,11 +49,7 @@ cmake -S "$src" -B "$root/picolibc" \
 cmake --build "$root/picolibc" --parallel "${JOBS:-6}"
 cmake --install "$root/picolibc"
 sed -i "s/^#define FD_SETSIZE 64$/#define FD_SETSIZE 256/" "$root/sysroot/include/sys/_select.h"
-for name in poll.h termios.h utime.h dirent.h glob.h netdb.h pty.h syslog.h xii.h mxabi.h sys/ioctl.h sys/sysmacros.h sys/utsname.h sys/socket.h netinet/in.h netinet/tcp.h arpa/inet.h; do
-    mkdir -p "$root/sysroot/include/$(dirname "$name")"
-    cp "libc/include/$name" "$root/sysroot/include/$name"
-done
-cp -R calls.h user/amd64/include/. "$root/sysroot/include/"
+cp -R calls.h libc/include/. "$root/sysroot/include/"
 wait_header=$root/sysroot/include/sys/_wait.h
 if ! grep -q WCOREDUMP "$wait_header"; then
     sed -i 's/^#define WCONTINUED.*/&\n#define WIFCONTINUED(w) ((w) == 0xffff)\n#define WCOREDUMP(w) 0/' "$wait_header"

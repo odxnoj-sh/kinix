@@ -15,6 +15,6 @@ set -- -m64 -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fd
     -fno-builtin-printf -U__linux__ -U__linux -Ulinux -U__gnu_linux__ -D__XII__ -D_GNU_SOURCE=1 -nostdinc -isystem "$sdk/sysroot/include" \
     -isystem "$("$cc" -print-file-name=include)" "$@"
 if test $link = 0; then exec "$cc" "$@"; fi
-"$cc" -nostdlib -no-pie -Wl,--build-id=none,--gc-sections,-s,-T,"$root/user/amd64/link.ld" \
+"$cc" -nostdlib -no-pie -Wl,--build-id=none,--gc-sections,-s,-T,"$root/libc/src/link.ld" \
     -L"$sdk/ports/lib" "$sdk/sdk/crt0.o" "$@" -Wl,--start-group "$sdk/sdk/libc.a" -lgcc -Wl,--end-group
 printf '\377\002' | dd of="$out" bs=1 seek=7 conv=notrunc status=none

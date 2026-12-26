@@ -6,7 +6,7 @@ import shutil
 import tempfile
 import time
 
-from guest import Guest, Keys
+from guest import VERSION, Guest, Keys
 from logintest import waitscreen
 
 
@@ -87,7 +87,7 @@ def power_cut(tmp):
         out = g.cmd("setup-xii --hostname box --login --wm --resolution 1280x720 --wallpaper teal"
                     " --root-password rootpw --user alice --user-password secret")
         assert "XII installed to disk 1.\n" in out, out
-    with Guest(*drive, *screen, ready=b"commands.\n") as g:
+    with Guest(*drive, *screen, ready=VERSION) as g:
         keys = Keys(f"{tmp}/qmp")
         waitscreen(keys, tmp)
         keys.type("alice\nsecret\n")
@@ -99,7 +99,7 @@ def power_cut(tmp):
         until(g, keys, "[ -f .lives/now.$(cat w) -a -f .lives/now.$(cat v) ]")
         keys.type("rm count; sync\n")
         time.sleep(1.5)
-    with Guest(*drive, *screen, ready=b"commands.\n") as g:
+    with Guest(*drive, *screen, ready=VERSION) as g:
         keys = Keys(f"{tmp}/qmp")
         waitscreen(keys, tmp)
         keys.type("alice\nsecret\n")

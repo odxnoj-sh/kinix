@@ -20,6 +20,8 @@ import time
 import unicodedata
 from pathlib import Path
 
+from guest import VERSION
+
 ROOT = Path(__file__).resolve().parent.parent
 LOGO = (ROOT / 'root/usr/share/misc/mascot-default').read_text(encoding='utf-8')
 GALLANT = bytes.fromhex((ROOT / 'font/gallant.hex').read_text())
@@ -156,7 +158,7 @@ def main():
     g = Guest()
     try:
         assert g.wait_prompt(60), g.buf[-1000:]
-        assert b'XII 0.2.1' in g.buf
+        assert VERSION in g.buf
         g.send(b'fetch\n')
         w, h, img = g.screendump()
         arch_band = None
@@ -210,7 +212,7 @@ def main():
         g.via_file("MARK／".encode('utf-8'))
         w, h, img = g.screendump()
         assert find_rows(w, h, img, 'MARK／'), 'marker line missing after scrolling'
-        assert not find_rows(w, h, img, 'Type help'), 'early boot line should have scrolled off'
+        assert not find_rows(w, h, img, VERSION.decode().strip()), 'early boot line should have scrolled off'
 
         g.mark = len(g.buf)
         g.proc.stdin.write(b'sleep 30\n')

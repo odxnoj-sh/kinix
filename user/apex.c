@@ -10,7 +10,7 @@
 enum { W_FILE, W_OUT };
 enum { U_INS, U_DEL };
 
-struct uop { int kind,row,col,len,off; };
+struct uop { int kind,row,col,len,off,with; };
 struct row { char *s; int n,room,cells; };
 struct store { struct store *next; int used,size; };
 struct win {
@@ -26,7 +26,8 @@ struct win {
 	struct uop *ops;
 	int undon,opn,opcap,undocap;
 	char *undodata;
-	int modified;
+	int modified,warned,top;
+	int mark,mr,mc;
 	int outfd,pid;
 };
 struct cell { ushort cp; uchar attr; uchar skip; };
@@ -42,12 +43,14 @@ static const char *notice;
 static struct cell *screen,*shown;
 static int selwin=-1,seltag,selanchor,selmoved,seldrag,selarow,selacol,selx;
 static int quit,redraw=1,fullredraw=1;
-static int renaming;
-static char renamebuf[PATHW];
+static int renaming,big,leaving,alone=1;
+static char renamebuf[PATHW],order[PATHW];
 static int renamelen,renamepos;
+static const char *const asks[]={"","rename: ","order: "};
 static uchar inbuf[1024];
 static int inlen;
 static int hitpos(struct win*q,int px,int py,int*orow,int*ocol);
+static void launch(const char*dir,const char*file,const char*cmd,const char*name,int in,int top);
 
 static int path_join(char*out,int cap,const char*base,const char*name){
 	if(!name||!*name||cap<2)return -1;
@@ -144,7 +147,7 @@ static int row_byte_at_cell(const char*s,int n,int cell){
 
 static struct win *cur(void){return active>=0&&active<NWIN&&wins[active].used?wins+active:0;}
 static void buildtag(struct win*q){
-	const char*s=q->kind==W_FILE?"New Cut Paste Snarf Undo Redo Put Look Del":q->kind==W_OUT?"New Snarf Look Del":"New Cut Paste Snarf Undo Redo Put Look Del";
+	const char*s=q->kind==W_FILE?"New Cut Paste Snarf Undo Redo Put Get Look Del":"New Snarf Look Del";
 	int n=0;while(*s&&n<63)q->tag[n++]=*s++;q->tag[n]=0;
 }
 static const char *wname(struct win*q){return q->name[0]?q->name:"(new)";}
@@ -197,11 +200,14 @@ static int allocwin(int kind){
 	q->used=1;nwins++;active=i;
 	return i;
 }
+static void stopout(struct win*q){
+	if(q->outfd>=0){close(q->outfd);q->outfd=-1;}
+	if(q->pid>0){S(JOBCTL,JOB_CLOSE,q->pid,0);int rc=0;wait(q->pid,&rc);q->pid=0;}
+}
 static void closewin(int i){
 	if(i<0||i>=NWIN||!wins[i].used)return;
 	struct win*q=wins+i;
-	if(q->outfd>=0){close(q->outfd);q->outfd=-1;}
-	if(q->pid>0){S(JOBCTL,JOB_CLOSE,q->pid,0);int rc=0;wait(q->pid,&rc);q->pid=0;}
+	stopout(q);
 	droprows(q,0,q->nrows);
 	freestore(q->store);
 	free(q->rows);free(q->text);free(q->ops);free(q->undodata);
@@ -259,7 +265,6 @@ static void ensurecursor(struct win*q){
 	q->scroll=clamp(q->scroll,0,max);
 }
 static void setpos(struct win*q,int row,int col){
-	if(q->kind!=W_FILE)return;
 	clampcursor(q);
 	q->row=clamp(row,0,q->nrows-1);
 	q->col=clamp(col,0,q->rows[q->row].n);
@@ -318,21 +323,21 @@ static void record_op(struct win*q,int kind,int row,int col,int nlen,const char*
 		q->undon=q->opn=0;notice="out of memory, undo history dropped";return;
 	}
 	copybytes(q->undodata+off,data,nlen);
-	q->ops[q->opn++]=(struct uop){kind,row,col,nlen,off};
+	q->ops[q->opn++]=(struct uop){kind,row,col,nlen,off,0};
 	q->undon=q->opn;
 }
 static int edit_insert(struct win*q,int row,int col,const char*data,int nlen){
 	if(nlen<=0)return 0;
 	if(!apply_insert(q,row,col,data,nlen))return 0;
 	record_op(q,U_INS,row,col,nlen,data);
-	q->modified=1;
+	q->modified=1;q->warned=0;
 	return 1;
 }
 static int edit_delete(struct win*q,int row,int col,int nlen,const char*data){
 	if(nlen<=0)return 0;
 	if(!apply_delete(q,row,col,nlen))return 0;
 	record_op(q,U_DEL,row,col,nlen,data);
-	q->modified=1;
+	q->modified=1;q->warned=0;
 	return 1;
 }
 static void replay(struct win*q,struct uop op,int insert){
@@ -343,10 +348,27 @@ static void replay(struct win*q,struct uop op,int insert){
 	setpos(q,op.row,op.col);
 }
 static void do_undo(struct win*q){
-	if(q->kind==W_FILE&&q->undon)replay(q,q->ops[q->undon-1],q->ops[q->undon-1].kind==U_DEL);
+	for(int more=q->kind==W_FILE;more&&q->undon;){
+		int was=q->undon;more=q->ops[was-1].with;
+		replay(q,q->ops[was-1],q->ops[was-1].kind==U_DEL);
+		if(q->undon==was)return;
+	}
 }
 static void do_redo(struct win*q){
-	if(q->kind==W_FILE&&q->undon<q->opn)replay(q,q->ops[q->undon],q->ops[q->undon].kind==U_INS);
+	for(int more=q->kind==W_FILE;more&&q->undon<q->opn;){
+		int was=q->undon;
+		replay(q,q->ops[was],q->ops[was].kind==U_INS);
+		if(q->undon==was)return;
+		more=q->undon<q->opn&&q->ops[q->undon].with;
+	}
+}
+static void joinops(struct win*q){
+	if(q->undon<2)return;
+	struct uop*a=q->ops+q->undon-2,*b=a+1;
+	const char*text=q->undodata+a->off;
+	if(a->kind!=U_INS||b->kind!=U_INS||a->row!=b->row||a->col+a->len!=b->col||(text[a->len-1]==' '&&text[a->len]!=' '))return;
+	for(int i=0;i<a->len;i++)if(text[i]=='\n')return;
+	a->len+=b->len;q->opn=--q->undon;
 }
 
 static int load_file_rows(struct win*q,const char*path){
@@ -364,12 +386,17 @@ static int load_file_rows(struct win*q,const char*path){
 static int newfile(const char*path,const char*base,int line){
 	char full[PATHW];
 	if(path_join(full,sizeof(full),base,path)<0)return fail("invalid path");
+	int n=len(full);
+	while(n>1&&(full[n-1]=='/'||(full[n-1]=='.'&&full[n-2]=='/')))n--;
+	if(n>2&&full[n-1]=='.'&&full[n-2]=='.'&&full[n-3]=='/')for(int k=0;k<2;k++){while(n>1&&full[n-1]!='/')n--;if(n>1)n--;}
+	full[n]=0;
 	for(int i=0;i<NWIN;i++)if(wins[i].used&&wins[i].kind==W_FILE&&eq(wins[i].name,full)){
 		active=i;
 		if(line>0){struct win*q=wins+i;q->row=clamp(line-1,0,q->nrows-1);q->col=0;q->hassel=q->tagsel=0;ensurecursor(q);}
 		notice=0;return i;
 	}
 	struct stat st;
+	if(stat(full,&st)==0&&st.type==DIR){launch(full,"","ls -Ap",full,-1,1);return active;}
 	if(stat(full,&st)<0||st.type!=REG)return fail("not a regular file");
 	int i=allocwin(W_FILE);
 	if(i<0)return -1;
@@ -380,9 +407,9 @@ static int newfile(const char*path,const char*base,int line){
 	if(line>0){q->row=clamp(line-1,0,q->nrows-1);q->col=0;ensurecursor(q);}
 	notice=0;return i;
 }
-static int openarg(const char*path){
+static int openarg(const char*base,const char*path){
 	char full[PATHW];
-	if(path_join(full,sizeof(full),cwd,path)<0)return fail("invalid path");
+	if(path_join(full,sizeof(full),base,path)<0)return fail("invalid path");
 	struct stat st;
 	if(stat(full,&st)==0)return newfile(full,0,0);
 	for(int i=0;i<NWIN;i++)if(wins[i].used&&wins[i].kind==W_FILE&&eq(wins[i].name,full)){active=i;return i;}
@@ -444,6 +471,20 @@ static int putfile(int i){
 	if(close(f)<0)rc=-1;
 	if(!rc&&S(CHMOD,tmp,exists?st.mode&0777:0644,0)==0&&S(RENAME,tmp,path,0)==0){q->modified=0;notice=0;return 1;}
 	S(UNLINK,tmp,0,0);return fail("write failed");
+}
+static int getfile(struct win*q){
+	struct win now=*q;
+	struct stat st;
+	if(q->kind!=W_FILE)return 0;
+	if(stat(q->name,&st)<0||st.type!=REG)return fail("no such file");
+	if(q->modified&&!q->warned){q->warned=1;return fail("not saved");}
+	now.rows=0;now.rowcap=now.undon=now.opn=now.modified=now.warned=now.hassel=now.mark=0;now.store=0;
+	if(load_file_rows(&now,q->name)<0){free(now.rows);free(now.text);return fail("cannot read file");}
+	droprows(q,0,q->nrows);
+	freestore(q->store);
+	free(q->rows);free(q->text);
+	*q=now;ensurecursor(q);notice=0;
+	return 1;
 }
 static int wordchar(uchar c){return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||(c>='0'&&c<='9')||c=='_'||c=='.'||c=='/'||c=='-'||c==':'||c=='+'||c=='~';}
 static int word_at(struct win*q,int row,int col,char**buf,int*cap){
@@ -537,16 +578,19 @@ static void cut_selection(struct win*q){
 	else q->hassel=q->tagsel=0;
 	notice=0;
 }
+static int put_text(struct win*q,const char*s,int n){
+	int over=q->hassel;
+	if(over&&!delete_selection_edit(q))return 0;
+	if(n<=0)return 1;
+	int r=q->row,c=q->col;
+	if(!edit_insert(q,r,c,s,n)){notice="out of memory";return 0;}
+	if(over&&q->undon>1)q->ops[q->undon-1].with=1;
+	for(int k=0;k<n;k++){if(s[k]=='\n'){r++;c=0;}else c++;}
+	setpos(q,r,c);
+	return 1;
+}
 static void paste_clipboard(struct win*q){
-	if(snarf_len<=0)return;
-	if(q->kind==W_FILE){
-		if(q->hassel&&!delete_selection_edit(q))return;
-		int r=q->row,c=q->col;
-		if(!edit_insert(q,r,c,snarf,snarf_len)){notice="out of memory";return;}
-		for(int k=0;k<snarf_len;k++){if(snarf[k]=='\n'){r++;c=0;}else c++;}
-		setpos(q,r,c);
-		notice=0;
-	}
+	if(snarf_len>0&&q->kind==W_FILE&&put_text(q,snarf,snarf_len))notice=0;
 }
 static int cmdeq(const char*s,int nlen,const char*cmd){
 	int n=0;while(cmd[n])n++;
@@ -612,16 +656,31 @@ static void look_context(struct win*q){
 	if(n>0)do_look(q,text,n);
 }
 static int runbuiltin(struct win*q,const char*s,int nlen){
-	int i=(int)(q-wins);
+	int i=(int)(q-wins),w=0,a;
+	while(w<nlen&&s[w]!=' ')w++;
+	for(a=w;a<nlen&&s[a]==' ';)a++;
+	if(a<nlen&&cmdeq(s,w,"New")){
+		char path[PATHW];
+		if(nlen-a>=PATHW)return 1;
+		copybytes(path,s+a,nlen-a);path[nlen-a]=0;
+		openarg(q->dir[0]?q->dir:cwd,path);return 1;
+	}
+	if(a<nlen&&cmdeq(s,w,"Look")){do_look(q,s+a,nlen-a);return 1;}
 	if(cmdeq(s,nlen,"New")){newempty();return 1;}
 	if(cmdeq(s,nlen,"Cut")){cut_selection(q);return 1;}
 	if(cmdeq(s,nlen,"Paste")){paste_clipboard(q);return 1;}
 	if(cmdeq(s,nlen,"Snarf")){snarf_selection(q);notice=0;return 1;}
-	if(cmdeq(s,nlen,"Undo")){if(q->kind==W_FILE)do_undo(q);return 1;}
-	if(cmdeq(s,nlen,"Redo")){if(q->kind==W_FILE)do_redo(q);return 1;}
-	if(cmdeq(s,nlen,"Put")){if(q->kind==W_FILE)putfile(i);return 1;}
+	if(cmdeq(s,nlen,"Undo")){do_undo(q);return 1;}
+	if(cmdeq(s,nlen,"Redo")){do_redo(q);return 1;}
+	if(cmdeq(s,nlen,"Put")){putfile(i);return 1;}
+	if(cmdeq(s,nlen,"Get")){getfile(q);return 1;}
 	if(cmdeq(s,nlen,"Look")){look_context(q);return 1;}
-	if(cmdeq(s,nlen,"Del")){closewin(i);return 1;}
+	if(cmdeq(s,nlen,"Big")){big=!big;return 1;}
+	if(cmdeq(s,nlen,"Del")){
+		if(q->modified&&!q->warned){q->warned=1;fail("not saved");}
+		else closewin(i);
+		return 1;
+	}
 	return 0;
 }
 static void trimout(struct win*q){
@@ -639,7 +698,7 @@ static void trimout(struct win*q){
 		q->rows[n++]=w;
 	}
 	if(!n)q->rows[n++]=(struct row){"",0,0,-1};
-	q->nrows=n;
+	q->nrows=n;q->row=clamp(q->row-half,0,n-1);q->hassel=q->mark=0;
 	freestore(old);
 }
 static int newoutrow(struct win*q){
@@ -655,7 +714,7 @@ static int newoutrow(struct win*q){
 	return 0;
 }
 static void out_append(struct win*q,const char*s,int n){
-	int row=q->nrows-1,col=q->rows[row].n;
+	int row=q->nrows-1,col=q->rows[row].n,follow=q->row==row;
 	for(int i=0;i<n;i++){
 		uchar c=(uchar)s[i];
 		int cells=c=='\t'?8-col%8:1;
@@ -671,38 +730,105 @@ static void out_append(struct win*q,const char*s,int n){
 		while(cells--)q->rows[row].s[col++]=c=='\t'?' ':(char)c;
 		if(col>q->rows[row].n)q->rows[row].n=col;
 	}
+	if(!follow)return;
 	q->row=row;q->col=col;
 	q->scroll=visualrows(q);
 	q->hassel=q->tagsel=0;
 }
-static void runcommand(struct win*q,const char*s,int nlen){
-	char*cmd=nlen>0?malloc(nlen+1):0;
-	if(!cmd)return;
-	for(int k=0;k<nlen;k++)cmd[k]=s[k];
-	cmd[nlen]=0;
+static int spawn(const char*dir,const char*file,const char*cmd,int in,int*out){
 	int p[2];
-	if(S(PIPE,p,0,0)<0){notice="pipe failed";free(cmd);return;}
+	if(S(PIPE,p,0,0)<0)return fail("pipe failed");
 	int pid=vfork();
 	if(pid==0){
-		close(p[0]);
-		if(q->dir[0])S(CHDIR,q->dir,0,0);
-		int null=open("/dev/null",RD);
-		if(null>=0){dup(null,0);if(null>0)close(null);}
-		dup(p[1],1);dup(p[1],2);
+		if(*dir)S(CHDIR,dir,0,0);
+		if(in<0)in=open("/dev/null",RD);
+		dup(in,0);dup(p[1],1);dup(p[1],2);
 		closerest();
-		char*args[]={"sh","-c",cmd,0};
+		char*args[]={"sh","-c",(char*)cmd,"sh",(char*)file,0};
 		exec("/bin/sh",args,env);
 		put(2,"apex: exec failed\n");exit(127);
 	}
 	close(p[1]);
-	if(pid<0){close(p[0]);notice="fork failed";free(cmd);return;}
-	int i=allocwin(W_OUT);
-	if(i<0){close(p[0]);S(JOBCTL,JOB_CLOSE,pid,0);int rc=0;wait(pid,&rc);free(cmd);return;}
-	struct win*o=wins+i;
-	int n=0;while(cmd[n]&&n<PATHW-1&&cmd[n]!='\n'){o->name[n]=cmd[n];n++;}
-	o->name[n]=0;
-	copystr(o->dir,sizeof(o->dir),q->dir);
-	o->outfd=p[0];o->pid=pid;
+	if(pid<0){close(p[0]);return fail("fork failed");}
+	*out=p[0];return pid;
+}
+static struct win *outwin(const char*dir,const char*name){
+	int i=0;
+	while(i<NWIN&&!(wins[i].used&&wins[i].kind==W_OUT&&eq(wins[i].name,name)&&eq(wins[i].dir,dir)))i++;
+	if(i==NWIN){
+		if((i=allocwin(W_OUT))<0)return 0;
+		copystr(wins[i].name,PATHW,name);
+		copystr(wins[i].dir,PATHW,dir);
+		return wins+i;
+	}
+	struct win*q=wins+i;
+	stopout(q);
+	droprows(q,0,q->nrows);freestore(q->store);
+	q->store=0;q->nrows=1;q->rows[0]=(struct row){"",0,0,-1};
+	q->row=q->col=q->scroll=q->hassel=q->tagsel=q->mark=0;
+	active=i;return q;
+}
+static void launch(const char*dir,const char*file,const char*cmd,const char*name,int in,int top){
+	int out,pid=spawn(dir,file,cmd,in,&out);
+	if(in>=0)close(in);
+	if(pid<0)return;
+	struct win*o=outwin(dir,name);
+	if(!o){close(out);S(JOBCTL,JOB_CLOSE,pid,0);int rc=0;wait(pid,&rc);return;}
+	o->outfd=out;o->pid=pid;o->top=top;
+	notice=0;
+}
+static int infile(const char*s,int n){
+	char path[32]="/tmp/.apex-";
+	fmtint(path+len(path),S(GETPID,0,0,0));
+	int f=open(path,WR|CREATE|EXCL);
+	if(f<0)return fail("cannot create temp file");
+	int bad=S(CHMOD,path,0600,0)<0||(n>0&&send(f,s,n)<0);
+	close(f);
+	f=bad?-1:open(path,RD);
+	S(UNLINK,path,0,0);
+	return f<0?fail("cannot write temp file"):f;
+}
+static void filter(struct win*q,int kind,const char*cmd){
+	static char*got;static int gotcap;
+	int in=-1,out,n=0,rc=0,row=q->row,col=q->col,sent=0,ended=0;
+	if(kind!='>'&&q->kind!=W_FILE)return;
+	if(kind!='<'){
+		if(!q->hassel){q->hassel=1;q->sr=q->sc=0;q->er=q->nrows-1;q->ec=q->rows[q->er].n;}
+		sent=body_extract(q,&picked,&pickedcap);
+		ended=sent&&picked[sent-1]=='\n';
+		if((in=infile(picked,sent))<0)return;
+	}
+	if(kind=='>'){launch(q->dir,q->name,cmd,cmd,in,0);return;}
+	int pid=spawn(q->dir,q->name,cmd,in,&out);
+	if(in>=0)close(in);
+	if(pid<0)return;
+	for(int more=1;more;){
+		char key[16];
+		if(S(READY,out,RD,0)>0){
+			if(reserve(&got,&gotcap,n+4096,1)<0){S(JOBCTL,JOB_CLOSE,pid,0);rc=1;break;}
+			if((more=read(out,got+n,4096))>0)n+=more;
+		}else if(S(READY,0,RD,0)>0){
+			int k=read(0,key,sizeof(key));
+			while(k>0)if(key[--k]==3)S(JOBCTL,JOB_CLOSE,pid,0);
+		}else S(SLEEP,1,0,0);
+	}
+	close(out);
+	int status=0;wait(pid,&status);
+	if(rc||status){
+		struct win*o=outwin(q->dir,cmd);
+		if(o)out_append(o,got,n);
+		notice="failed";return;
+	}
+	if(kind=='|'&&sent&&!ended&&n&&got[n-1]=='\n')n--;
+	if(put_text(q,got,n)){notice=0;if(kind=='|')setpos(q,row,col);}
+}
+static void runcommand(struct win*q,const char*s,int nlen){
+	char*cmd=nlen>0?malloc(nlen+1):0,name[PATHW];
+	if(!cmd)return;
+	copybytes(cmd,s,nlen);cmd[nlen]=0;
+	int n=0;while(cmd[n]&&n<PATHW-1&&cmd[n]!='\n'){name[n]=cmd[n];n++;}
+	name[n]=0;
+	launch(q->dir,q->kind==W_FILE?q->name:"",cmd,name,-1,0);
 	free(cmd);
 }
 static void execute_text(struct win*q,const char*s,int nlen){
@@ -758,25 +884,27 @@ static int openword(struct win*q,int row,int col){
 	char*word;
 	if(word_at(q,row,col,&picked,&pickedcap)<=0)return 0;
 	word=picked;
-	int n=len(word),line=0,colon=-1;
-	for(int k=0;k<n;k++)if(word[k]==':')colon=k;
-	if(colon>0&&colon<n-1){
-		int ok=1,val=0;
-		for(int k=colon+1;k<n;k++){if(word[k]<'0'||word[k]>'9'){ok=0;break;}if(val<100000000)val=val*10+word[k]-'0';}
-		if(ok){word[colon]=0;line=val;}
+	int line=0,column=0,k=0;
+	while(word[k]&&!(word[k]==':'&&(!word[k+1]||(word[k+1]>='0'&&word[k+1]<='9'))))k++;
+	if(word[k]){
+		word[k++]=0;
+		while(word[k]>='0'&&word[k]<='9'&&line<100000000)line=line*10+word[k++]-'0';
+		if(word[k]==':')for(k++;word[k]>='0'&&word[k]<='9'&&column<100000000;)column=column*10+word[k++]-'0';
 	}
 	char path[PATHW];
 	if(path_join(path,sizeof(path),q->dir,word)<0)return 0;
 	struct stat st;
-	if(stat(path,&st)<0||st.type!=REG)return 0;
-	return newfile(path,0,line)>=0;
+	if(!*word||stat(path,&st)<0||(st.type!=REG&&st.type!=DIR))return 0;
+	int i=newfile(path,0,line);
+	if(i>=0&&column)setpos(wins+i,wins[i].row,column-1);
+	return i>=0;
 }
 static int right_look(int i,int x,int y){
 	struct win*q=wins+i;
 	int row,col,chosen=q->tagsel&&x>=q->tags&&x<q->tage,n=pick(q,x,y==pane_y[i]?2:0);
 	if(n>0&&y==pane_y[i]&&!chosen){
 		struct stat st;char path[PATHW];
-		if(path_join(path,sizeof(path),q->dir,picked)==0&&stat(path,&st)==0&&st.type==REG)return newfile(path,0,0)>=0;
+		if(path_join(path,sizeof(path),q->dir,picked)==0&&stat(path,&st)==0&&(st.type==REG||st.type==DIR))return newfile(path,0,0)>=0;
 	}
 	if(y>pane_y[i]&&!q->hassel){
 		if(!hitpos(q,x,y,&row,&col))return 0;
@@ -839,7 +967,7 @@ static void start_bodysel(int i,int x,int y){
 	q->tagsel=0;q->hassel=0;
 	int row,col;hitpos(q,x,y,&row,&col);
 	selwin=i;seltag=0;selarow=row;selacol=col;selanchor=0;selmoved=0;seldrag=1;selx=x;
-	if(q->kind==W_FILE){q->row=row;q->col=col;ensurecursor(q);}
+	q->mark=0;q->row=row;q->col=col;ensurecursor(q);
 }
 static void update_sel(int x,int y){
 	if(selwin<0||selwin>=NWIN||!wins[selwin].used){seldrag=0;selwin=-1;return;}
@@ -886,13 +1014,11 @@ static void finish_sel(int cancel){
 	seldrag=0;selwin=-1;seltag=0;
 }
 
-static void filekey(int i,uchar k){
+static void editkey(int i,uchar k){
 	struct win*q=wins+i;
-	if(q->kind!=W_FILE)return;
 	if(k==KEY_PGUP||k==KEY_PGDN){
 		int page=bodyrows(q)-1;if(page<1)page=1;
-		int total=visualrows(q),nr=bodyrows(q),max=total>nr?total-nr:0;
-		q->scroll=clamp(q->scroll+(k==KEY_PGUP?-page:page),0,max);
+		setpos(q,q->row+(k==KEY_PGUP?-page:page),q->col);
 		return;
 	}
 	if(k==KEY_LEFT||k==2){
@@ -997,23 +1123,33 @@ static void filekey(int i,uchar k){
 		return;
 	}
 	if(k=='\n'||k=='\r'){
-		if(q->hassel&&!delete_selection_edit(q))return;
-		if(edit_insert(q,q->row,q->col,"\n",1))setpos(q,q->row+1,0);
-		else notice="out of memory";
+		char line[256]="\n";int n=0;
+		struct row*w=q->rows+q->row;
+		while(alone&&!q->hassel&&n<q->col&&n<254&&(w->s[n]==' '||w->s[n]=='\t')){line[n+1]=w->s[n];n++;}
+		put_text(q,line,n+1);
 		return;
 	}
-	if(k=='\t'){
-		if(q->hassel&&!delete_selection_edit(q))return;
-		if(edit_insert(q,q->row,q->col,"\t",1))setpos(q,q->row,q->col+1);
-		else notice="out of memory";
-		return;
+	if(k=='\t'||(k>=32&&k<127)){
+		char ch=(char)k;int over=q->hassel;
+		if(put_text(q,&ch,1)&&!over)joinops(q);
 	}
-	if(k>=32&&k<127){
-		if(q->hassel&&!delete_selection_edit(q))return;
-		char ch=(char)k;
-		if(edit_insert(q,q->row,q->col,&ch,1))setpos(q,q->row,q->col+1);
-		else notice="out of memory";
+}
+static int moves(uchar k){return (k>=KEY_UP&&k<=KEY_PGDN)||k==1||k==2||k==5||k==6||k==14||k==16;}
+static void filekey(int i,uchar k){
+	struct win*q=wins+i;
+	int move=moves(k);
+	if(k==0){q->mark=1;q->mr=q->row;q->mc=q->col;q->hassel=0;return;}
+	if(q->kind!=W_FILE){
+		if(k=='\n'){openword(q,q->row,clamp(q->col,0,q->rows[q->row].n-1));return;}
+		if(!move&&k!=3)return;
 	}
+	editkey(i,k);
+	if(!move){q->mark=0;return;}
+	if(!q->mark)return;
+	int back=q->row<q->mr||(q->row==q->mr&&q->col<q->mc);
+	q->sr=back?q->row:q->mr;q->sc=back?q->col:q->mc;
+	q->er=back?q->mr:q->row;q->ec=back?q->mc:q->col;
+	q->hassel=q->sr!=q->er||q->sc!=q->ec;
 }
 static void intext(const char*s,int n){
 	if(renaming){
@@ -1025,11 +1161,8 @@ static void intext(const char*s,int n){
 	}
 	struct win*q=cur();
 	if(!q||q->kind!=W_FILE)return;
-	if(q->hassel&&!delete_selection_edit(q))return;
-	int r=q->row,c=q->col;
-	if(!edit_insert(q,r,c,s,n)){notice="out of memory";return;}
-	for(int k=0;k<n;k++){if(s[k]=='\n'){r++;c=0;}else c++;}
-	setpos(q,r,c);
+	int over=q->hassel;
+	if(put_text(q,s,n)&&!over)joinops(q);
 }
 static void rename_start(void){
 	struct win*q=cur();
@@ -1058,9 +1191,29 @@ static void rename_apply(void){
 	}
 	renaming=0;
 }
+static void order_apply(void){
+	struct win*q=cur();
+	char*s=renamebuf;int n=0;
+	renaming=0;
+	while(*s==' ')s++;
+	if(!q||!*s)return;
+	copystr(order,sizeof(order),s);
+	while(s[n]>='0'&&s[n]<='9')n++;
+	if(!s[n]&&n<9){
+		int line=0;
+		while(*s)line=line*10+*s++-'0';
+		setpos(q,line-1,0);notice=0;
+	}else if(*s=='/'){
+		if(s[1])do_look(q,s+1,len(s+1));
+		else if(searchbuf&&*searchbuf)do_look(q,searchbuf,len(searchbuf));
+	}else if(*s=='|'||*s=='<'||*s=='>')filter(q,*s,s+1);
+	else execute_text(q,s,len(s));
+}
 static void rename_key(int k){
-	if(k==27){renaming=0;return;}
-	if(k=='\n'||k=='\r'){rename_apply();return;}
+	if(k==27||k==3){renaming=0;return;}
+	if(k=='\n'||k=='\r'){if(renaming==1)rename_apply();else order_apply();return;}
+	if(k==KEY_UP&&renaming==2){copystr(renamebuf,sizeof(renamebuf),order);renamelen=renamepos=len(renamebuf);return;}
+	if(k==21){renamelen=renamepos=renamebuf[0]=0;return;}
 	if(k==8||k==127){
 		if(renamepos>0){
 			for(int i=renamepos-1;i<renamelen-1;i++)renamebuf[i]=renamebuf[i+1];
@@ -1078,24 +1231,25 @@ static void rename_key(int k){
 	}
 }
 static const char *helptext=
-	"apex keys\n"
+	"left click   place the cursor, drag to select\n"
+	"middle click run the selection, the command or the word\n"
+	"right click  open the file or find the word\n"
 	"\n"
-	"left click   place the cursor; drag to select\n"
-	"middle click run the selection, tag command or word\n"
-	"right click  open file:line or search for the word\n"
-	"wheel        scroll the pane\n"
+	"ctrl-o order   ctrl-l open or find   ctrl-space select\n"
+	"ctrl-t next pane   ctrl-d big pane\n"
+	"ctrl-c snarf   ctrl-x cut    ctrl-v paste\n"
+	"ctrl-s put     ctrl-z undo   ctrl-y redo\n"
+	"ctrl-k ctrl-u ctrl-w  kill to the end, to the start, a word\n"
+	"ctrl-r rename  ctrl-g help   ctrl-q quit\n"
 	"\n"
-	"ctrl-c snarf   ctrl-x cut     ctrl-v paste\n"
-	"ctrl-s put     ctrl-z undo    ctrl-y redo\n"
-	"ctrl-k kill line  ctrl-u kill to start  ctrl-w kill word\n"
-	"ctrl-r rename  ctrl-g help  ctrl-q quit\n"
-	"arrows move, home/end jump, backspace/delete remove\n"
-	"\n"
-	"tag commands: New Cut Paste Snarf Undo Redo Put Look Del\n"
-	"output panes: New Snarf Look Del\n"
-	"\n"
-	"a word like file:12 opens at that line\n"
-	"the full manual is man apex\n";
+	"orders\n"
+	"120          line 120\n"
+	"/text        find, / again\n"
+	"|sort        the selection or the file through a command\n"
+	"<date        put its output here\n"
+	">wc          only send it\n"
+	"make         run it, $1 is the file\n"
+	"New x  Look x  Get  Big  Put  Del\n";
 static void helpwindow(void){
 	char base[PATHW];base[0]=0;
 	if(active>=0&&wins[active].used&&wins[active].dir[0])copystr(base,sizeof(base),wins[active].dir);
@@ -1106,6 +1260,7 @@ static void helpwindow(void){
 	copystr(q->name,sizeof(q->name),"apex help");
 	copystr(q->dir,sizeof(q->dir),base);
 	out_append(q,helptext,len(helptext));
+	setpos(q,0,0);
 }
 
 static void gclear(void){
@@ -1185,7 +1340,7 @@ static void drawstatus(int y){
 	const char*msg=notice;
 	char buf[PATHW+80];
 	if(renaming){
-		int n=0;const char*p="rename: ";
+		int n=0;const char*p=asks[renaming];
 		while(*p&&n<(int)sizeof(buf)-1)buf[n++]=*p++;
 		for(int k=0;k<renamelen&&n<(int)sizeof(buf)-1;k++)buf[n++]=renamebuf[k];
 		buf[n]=0;msg=buf;
@@ -1211,8 +1366,8 @@ static void layout(void){
 	for(int i=0;i<NWIN;i++){
 		pane_y[i]=pane_h[i]=0;
 		if(!wins[i].used)continue;
-		int h=(avail-y)/left;
-		if(h<2)h=2;
+		int h=big&&n>1?i==active?avail-n+1:1:(avail-y)/left;
+		if(h<2&&!big)h=2;
 		if(y+h>avail)h=avail-y;
 		if(h<0)h=0;
 		pane_y[i]=y;pane_h[i]=h;y+=h;left--;
@@ -1252,7 +1407,7 @@ static void onum(int v){char t[12];int n=fmtint(t,v);for(int i=0;i<n;i++)oputc(t
 static int cursorpos(int*cy,int*cx){
 	if(renaming){
 		*cy=rows-1;
-		*cx=clamp(8+renamepos,0,cols-1);
+		*cx=clamp(len(asks[renaming])+renamepos,0,cols-1);
 		return 1;
 	}
 	struct win*q=cur();
@@ -1337,20 +1492,21 @@ static void inkey(int k){
 	struct win*q=cur();
 	if(renaming){rename_key(k);return;}
 	if(!q)return;
+	if(k!=17)leaving=0;
 	if(k==17){
 		int mod=0;
 		for(int i=0;i<NWIN;i++)if(wins[i].used&&wins[i].kind==W_FILE&&wins[i].modified)mod=1;
-		if(mod)notice="modified buffers";
+		if(mod&&!leaving){leaving=1;notice="not saved";}
 		else quit=1;
 		return;
 	}
+	if(k==15){renaming=2;renamelen=renamepos=renamebuf[0]=0;return;}
+	if(k==20){do active=(active+1)%NWIN;while(!wins[active].used);return;}
+	if(k==4){big=!big;return;}
+	if(k==12){if(q->hassel||q->tagsel||!openword(q,q->row,clamp(q->col,0,q->rows[q->row].n-1)))look_context(q);return;}
 	if(k==18){rename_start();return;}
 	if(k==7){helpwindow();return;}
-	if(q->kind==W_FILE){filekey(active,(uchar)k);return;}
-	if(k==KEY_PGUP)q->scroll=clamp(q->scroll-bodyrows(q),0,maxscroll(q));
-	else if(k==KEY_PGDN)q->scroll=clamp(q->scroll+bodyrows(q),0,maxscroll(q));
-	else if(k==KEY_UP)q->scroll=clamp(q->scroll-1,0,maxscroll(q));
-	else if(k==KEY_DOWN)q->scroll=clamp(q->scroll+1,0,maxscroll(q));
+	filekey(active,(uchar)k);
 }
 static int parsenum(const uchar*p,int n,int*at){
 	int v=0;
@@ -1389,7 +1545,7 @@ static void feed(const uchar*data,int n){
 	while(i<inlen){
 		uchar c=inbuf[i];
 		if(c==27){
-			if(i+1>=inlen)break;
+			if(i+1>=inlen){if(!renaming)break;i++;inkey(27);continue;}
 			if(inbuf[i+1]!='['){i++;continue;}
 			int j=i+2;
 			while(j<inlen&&!(inbuf[j]>=0x40&&inbuf[j]<=0x7e))j++;
@@ -1409,6 +1565,7 @@ static void feed(const uchar*data,int n){
 			continue;
 		}
 		i++;
+		alone=i==inlen;
 		inkey(c);
 	}
 	int left=inlen-i;
@@ -1443,7 +1600,7 @@ int main(int ac,char**av){
 			}else S(SLEEP,1,0,0);
 		}
 	}
-	for(int i=1;i<ac;i++)if(eq(av[i],"-g"))i++;else openarg(av[i]);
+	for(int i=1;i<ac;i++)if(eq(av[i],"-g"))i++;else openarg(cwd,av[i]);
 	if(!nwins)newempty();
 	redraw=1;
 	while(!quit){
@@ -1461,6 +1618,7 @@ int main(int ac,char**av){
 				if(n<=0){
 					close(q->outfd);q->outfd=-1;
 					if(q->pid>0){int rc=0;wait(q->pid,&rc);q->pid=0;}
+					if(q->top)setpos(q,0,0);
 				}else out_append(q,b,n);
 				did=1;redraw=1;
 			}

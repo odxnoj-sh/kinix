@@ -1,14 +1,12 @@
 #!/usr/bin/env python3
-"""Install with the login screen, then log in with the keyboard on both systems."""
-from concurrent.futures import ThreadPoolExecutor
+"""Install with the login screen, then log in with the keyboard."""
 from pathlib import Path
 import sys
 import tempfile
 import time
 
-from guest import Guest, Keys
+from guest import VERSION, Guest, Keys
 
-SYSTEMS = {"x86_64": ("dist/xii-amd64-dev.iso", 2), "i686": ("dist/xii.iso", 1)}
 PROMPT = b"# ", b"$ "
 TEAL = bytes((16, 56, 56))
 PLUM = bytes((80, 32, 72))
@@ -40,26 +38,25 @@ def logout(keys):
         keys.key(name, False)
 
 
-def run(system, save=None):
-    iso, cpus = SYSTEMS[system]
+def run(save=None):
     with tempfile.TemporaryDirectory() as tmp:
         disk = Path(tmp) / "disk.img"
         with disk.open("wb") as f:
             f.truncate(160 << 20)
         drive = ("-drive", f"file={disk},format=raw,if=ide", "-nic", "none")
         setup = "setup-xii --hostname box --login --wm --resolution 1280x720 --wallpaper teal"
-        with Guest("-cdrom", iso, "-boot", "d", *drive, cpus=cpus) as g:
+        with Guest("-cdrom", "dist/xii-amd64-dev.iso", "-boot", "d", *drive) as g:
             assert "needs --root-password" in g.cmd(setup)
             out = g.cmd(f"{setup} --root-password rootpw --user alice --user-password Secret1")
             assert "XII installed to disk 1.\n" in out, out
         with Guest(*drive, "-vga", "std", "-monitor", "none", "-qmp", f"unix:{tmp}/qmp,server=on,wait=off",
-                   cpus=cpus, ready=b"commands.\n") as g:
+                   ready=VERSION) as g:
             keys = Keys(f"{tmp}/qmp")
             waitscreen(keys, tmp)
             keys.type("alice\nsecret1\n")
             time.sleep(1.5)
             if save:
-                keys.screen(f"{save}/login-{system}.ppm")
+                keys.screen(f"{save}/login.ppm")
             keys.key("ctrl", True)
             keys.tap("u")
             keys.key("ctrl", False)
@@ -81,17 +78,14 @@ def run(system, save=None):
             assert "uid 0\n" in out and "sleep 500" not in out, out
             logout(keys)
             g.until(b"box login: ")
-            g.cmd("alice", b"Password: ")
+            g.cmd("alice", b"password: ")
             assert "wrong name or password" in g.cmd("nothing", b"box login: ")
-            g.cmd("alice", b"Password: ")
+            g.cmd("alice", b"password: ")
             g.cmd("Secret1", PROMPT)
             assert "uid 1000\n" in g.cmd("id", PROMPT)
             g.cmd("exit", b"box login: ")
-    print(f"{system}: login screen, its look, sessions, leftover processes and text login: PASS")
+    print("login screen, its look, sessions, leftover processes and text login: PASS")
 
 
 if __name__ == "__main__":
-    names = [a for a in sys.argv[1:] if a in SYSTEMS] or list(SYSTEMS)
-    where = [a for a in sys.argv[1:] if a not in SYSTEMS]
-    with ThreadPoolExecutor() as pool:
-        list(pool.map(lambda name: run(name, *where), names))
+    run(*sys.argv[1:])

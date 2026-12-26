@@ -197,6 +197,10 @@ static int start(const struct pcidev *d)
 	if (!(regs = mapio(bar & ~15u, 0x4000)))
 		return 0;
 	pcicommand(d, 6);
+	if (d->vendor == 0x1002 || d->vendor == 0x1022)
+		pciwrite(d, 0x40, (pciread(d, 0x40) & ~0x70000u) | 0x20000);
+	if (d->vendor == 0x8086)
+		pciwrite(d, 0x44, pciread(d, 0x44) & ~7u);
 	wr(GCTL, 0);
 	if (!settle(GCTL, 1, 0))
 		return 0;

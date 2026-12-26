@@ -1,5 +1,6 @@
 """Create the development root using the existing MINIX V3 installer format."""
 from pathlib import Path
+import gzip
 import os
 import re
 import struct
@@ -8,13 +9,8 @@ from install import format_minix
 
 dest, *apps = map(Path, sys.argv[1:])
 root = Path('root')
-files = {'/'+str(path.relative_to(root)): path.read_bytes()
-         for path in sorted(root.rglob('*'))
-         if path.is_file() and not path.is_relative_to(root/'bin') and not path.is_relative_to(root/'usr/lib')
-         and not path.is_relative_to(root/'usr/include')}
-files['/etc/version'] = b'XII 0.2.1 x86_64\n'
-for path in Path('user/amd64/man').iterdir():
-    files['/usr/share/man/'+path.name] = path.read_bytes()
+files = {'/'+str(path.relative_to(root)): path.read_bytes() for path in sorted(root.rglob('*')) if path.is_file()}
+files['/etc/version'] = files['/etc/version'].rstrip()+b' x86_64\n'
 for app in apps:
     name = 'init' if app.stem=='supervisor' else app.stem
     files['/bin/'+name] = app.read_bytes()
@@ -32,7 +28,7 @@ files['/boot/grubenv']=b'# GRUB Environment Block\ngfxpayload=auto\n'
 for path in (base/'firmware').glob('*[!p]'):
     files['/usr/share/firmware/'+path.name]=path.read_bytes()
 files['/usr/share/kcc/COPYING']=Path('ports/tinycc/COPYING').read_bytes()
-for name,path in (('xii','LICENSE'),('lwip','vendor/lwip/COPYING'),('oksh',base/'oksh/LEGAL'),('grub','ports/grub/COPYING')):
+for name,path in (('xii','LICENSE'),('picolibc','ports/picolibc/COPYING.picolibc'),('lwip','vendor/lwip/COPYING'),('oksh',base/'oksh/LEGAL'),('grub','ports/grub/COPYING')):
     files[f'/usr/share/{name}-license']=Path(path).read_bytes()
 notices={}
 for path in sorted(Path('vendor/openbsd').rglob('*.[ch]')):
@@ -45,10 +41,11 @@ temp = dest.with_suffix('.new')
 with temp.open('w+b') as out:
     blocks = 32*1024-520
     out.truncate(32*1024*1024)
-    format_minix(out,0,blocks,packed,('net',),True,4096,1<<21)
+    format_minix(out,blocks,packed,4096,1<<21)
     out.seek(0)
     out.write(struct.pack('<16sII',b'XII-AMD64FS1',0,blocks*2))
     out.seek(0)
     used = len(out.read().rstrip(b'\0'))
 os.replace(temp,dest)
+dest.with_name('system.gz').write_bytes(gzip.compress(packed,mtime=0))
 dest.with_name('live.minix').write_bytes(dest.read_bytes()[:used+4095&-4096])

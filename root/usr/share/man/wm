@@ -47,7 +47,7 @@ windows come back when wm starts. autosave = SECONDS changes the time and
 autosave = off stops it. Bringing back a window that is still open saves it as
 it is now and puts it back to the saved state, so doing it twice changes
 nothing. Network connections do not come back.
-The copies are in .lives in the home directory, on x86_64 only. They hold
+The copies are in .lives in the home directory. They hold
 everything the programs had in memory, passwords too, and only their owner and
 root can read them. Remove the directory to forget them.
 
@@ -80,5 +80,7 @@ for the next start.
 scrollback is the number of lines a window keeps, 10000 by default. Memory for
 them is taken as they fill.
 Wallpaper: weave, none, black, graphite, slate, navy, teal, forest, wine, sand,
-#RRGGBB or the path of a PNG, JPEG, GIF, PPM or MXW1 file of any size.
+#RRGGBB or the path of a PNG, JPEG, GIF, PPM or MXW1 file of any size. Frames
+and the active title match a named wallpaper unless color.frame or
+color.active is set.
 wallpaper.scale: stretch, fit, fill, center or tile.

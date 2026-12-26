@@ -1,4 +1,5 @@
-cp source destination
-Copy one regular file through a temporary sibling, then replace the destination.
-A failed copy leaves the previous destination intact. Existing hard links to the
-old destination remain attached to the old inode. No recursive copying or options.
+cp [-afipv] [-R [-H | -L | -P]] source ... dest
+Copy files, or directories with -R. With several sources dest is a directory.
+-p keeps mode, owner and times. -a is -R -P -p. -f replaces a file that cannot
+be written, -i asks first, -v lists what is copied. -P copies symbolic links
+as links, -L follows them all, -H follows those named as a source.

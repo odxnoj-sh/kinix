@@ -927,7 +927,7 @@
   "upstream": "https://git.suckless.org/sbase/",
   "xii_additions": {
     "XII.md": {
-      "sha256": "8fa65b5233c762ea4fec7918158bface6b2e45d57b7fcdc485fbf11b5ab18e29"
+      "sha256": "afa8c1e5fa52115ad4ea385b185fcf015a60e59b12c1195e52af3e6c1b888a4e"
     },
     "glue/cat.c": {
       "sha256": "ecd93eda941e52d491d38e99aaaa3c8551f26ab949f198e83aa018f300f7c23f"
@@ -952,9 +952,6 @@
     },
     "glue/od.c": {
       "sha256": "f0990535ee8825a9cf7e4aaf6b1fd71311909eadc15255a87054e4ecf7b93edd"
-    },
-    "glue/reallocarray.c": {
-      "sha256": "53f2f2c3a6292ea0ad3f1ed0ad74a2b995180223718653f0cd6c7b9222d14d6c"
     },
     "glue/rev.c": {
       "sha256": "ff627001dafc8ad2ce9266791c1b624dc18cceaacbb288cc1e6ebe90b132e3bb"

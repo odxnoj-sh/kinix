@@ -22,11 +22,6 @@ build exclusion.
 
 Current glue
 ------------
-* `glue/reallocarray.c` is a derived copy of `libutil/reallocarray.c`.
-  XII libc supplies POSIX `reallocarray`, while the static MXO3 link
-  model also needs sbase's `ereallocarray`/`enreallocarray` helpers.  The
-  BSD helper is therefore built with its public `reallocarray` spelling
-  renamed to `mx_sbase_reallocarray`; the checked logic is unchanged.
 * `glue/uniq.c` is a derived copy of `uniq.c` that refuses an input and
   output path naming the same file before `fopen(..., "w")` truncates it.
   Upstream otherwise silently emits an empty result.
@@ -42,8 +37,6 @@ Current glue
   hexadecimal/octal fields.
   It prints `-c`, collapses repeated lines unless `-v`, and lines
   fields up like other `od` programs.
-
-The x86_64 build also uses these copies:
 
 * `glue/grep.c` adds `-r -o -A -B -C -m -L`, names files in `-c`, and
   applies `-w`, `-x` and `-F` wherever they stand on the command line.
@@ -67,23 +60,7 @@ Build exclusions
   no fake or hand-written bc in this port.
 * `tftp` is not built.  Networking is outside XII's current scope.
 * Upstream `tests/` and manual pages are not copied; XII has its own
-  host-model and native QEMU tests and its own manual-page formats.
-
-The build reads the upstream `scripts/getconf.sh` to generate
-`getconf.h` in the build directory.  No host libc is linked into guest
-binaries: `tools/mxports.py` compiles with KCC and links the XII SDK.
-
-Defaults
---------
-The Makefile default set remains the same 25 commands that replace their
-adapted predecessors.  The full non-network collection can be built with:
-
-  python3 tools/mxports.py --only sbase --all --output-dir build/sbase-all
-
-`--all` is an isolated build/verification mode: it writes every
-non-network command under the requested build directory using its plain
-upstream name and refuses `--stage`, so it cannot silently shadow native
-XII programs.  Only the curated default set is staged into `/bin`.
+  tests and its own manual-page formats.
 
 * `glue/cron.c` fixes one-based month matching, wildcard-step offsets,
   empty list items and reversed range rejection; validates config before
@@ -94,5 +71,5 @@ XII programs.  Only the curated default set is staged into `/bin`.
 * `glue/touch.c` drops the time-zone adjustment of a `Z` suffix.  XII keeps
   time in UTC and picolibc's `struct tm` has no `tm_gmtoff` or `tm_zone`.
 
-On x86_64 every command except `cols`, `getconf`, `logger`, `tftp`, `sync`,
-`ed` and `mknod` is built from here with picolibc and `user/amd64/posix.c`.
+Every command except `cols`, `getconf`, `logger`, `tftp`, `sync`,
+`ed` and `mknod` is built from here with picolibc and `libc/src/posix.c`.

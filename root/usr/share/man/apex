@@ -1,34 +1,56 @@
-apex [-g rowsxcols] [file ...]
-Full-screen Acme-style text editor for the XII terminal.
-Each file gets a pane with an editable tag line and a body; the bottom line
-shows the active file position or a message. Files that do not exist yet
-open empty and are created by Put.
-A pane tag starts with the commands, followed by the pane name: New, Cut,
-Paste, Snarf, Undo, Redo, Put, Look and Del. Output panes have New, Snarf,
-Look and Del. Click a command to run it, or click and drag to select it.
-The name at the right end of the tag is clipped first when the pane is
-narrow; the status line always shows the full name.
-Left-click places the cursor and dragging in the body selects text.
-Middle-click runs the selected text, the selected tag command, or the word
-under the pointer. Right-click opens the word as a file (file:line is
-accepted) or searches for it. The wheel scrolls the pane.
-New creates an empty file in the active directory. Cut removes the
-selection, Paste inserts the snarf buffer, Snarf copies it, Put writes the
-file, Look searches the selection, tag selection, word, previous search or
-snarf buffer, and Del closes the pane. Closing the last pane exits apex.
-Files, lines, the snarf buffer and the undo history can have any size that
-fits in memory. There is room for a pane per two rows of the screen. An output
-pane keeps at least the last 25000 lines.
-Keys: arrows move, Home/End jump, Backspace/Delete remove, Ctrl-K, Ctrl-U
-and Ctrl-W kill text, Ctrl-C snarfs, Ctrl-X cuts, Ctrl-V pastes, Ctrl-S
-puts, Ctrl-Z undoes, Ctrl-Y redoes, Ctrl-R renames the file, Ctrl-G opens
-a help pane and Ctrl-Q quits when every buffer is saved.
-Rename edits the full path in the status line: Enter applies it, Escape
-cancels. The next Put writes to the new name.
-Put writes an exclusive temporary sibling and renames it over the target,
-so an existing file survives a failed write. A command run from a tag or
-selection starts sh -c in the current file's directory and its output
-appears in a new output pane.
--g sets the screen size when the terminal does not report it; wm reports
-its text area automatically. Without -g apex asks the terminal and then
-assumes 80x24.
+apex [-g rowsxcols] [file or folder ...]
+A text editor where every word on the screen can be run or opened.
+
+Each file has a pane. The first line of a pane is its tag: commands, then
+the name. The last line of the screen shows where you are.
+
+MOUSE
+left     place the cursor, or drag to select. On a command, run it.
+middle   run the selection, the command or the word under the pointer.
+right    open the word if it is a file or folder, or find it.
+         file:12 and file:12:5 open at that line.
+
+KEYS
+Ctrl-O       give an order, see below. Up brings the last one back.
+Ctrl-L       same as the right button, at the cursor
+Ctrl-Space   start selecting, then move. Typing replaces the selection.
+Ctrl-T       next pane
+Ctrl-D       make this pane big, and small again
+Ctrl-C X V   snarf, cut, paste
+Ctrl-S       put, which writes the file
+Ctrl-Z Y     undo, redo
+Ctrl-K U W   cut to the end of the line, to its start, one word back
+Ctrl-R       rename. Enter applies it, Escape cancels.
+Ctrl-G       help
+Ctrl-Q       quit
+Enter in an output pane opens the file named on that line.
+
+ORDERS
+120          go to line 120
+/word        find word. / alone finds it again.
+|sort        send the selection through a command and take back its output.
+             With no selection the whole file goes.
+<date        put the output of a command at the cursor
+>wc          send the selection to a command and show its output
+make         run any command. $1 is the file, as in: kcc $1 -o t && ./t
+New name     open a file or folder. New alone opens an empty file.
+Look word    find it
+Get          read the file again from the disk
+Big          make this pane big
+Cut Paste Snarf Undo Redo Put Del do what the tag says.
+
+Commands run in the folder of the file. The same command uses the same pane
+again. If a command of | or < fails, the text stays as it was and its output
+is shown. Ctrl-C stops it.
+
+A * after the position means not saved. Del and Ctrl-Q then refuse once. The
+second time they do it and the text is gone.
+
+A new line starts as far in as the line above it.
+
+Put writes a new file next to the old one and then takes its place, so a
+failed write leaves the old file alone.
+
+Files, undo and the snarf buffer can fill the memory. An output pane keeps at
+least its last 25000 lines. -g sets the screen size when the terminal does not
+tell it.

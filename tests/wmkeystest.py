@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
-"""Hold Super and tap Enter and Q quickly in the window manager of both systems."""
+"""Hold Super and tap Enter and Q quickly in the window manager."""
 import tempfile
 import time
 
 from guest import Guest, Keys
-
-SYSTEMS = {"x86_64": ("dist/xii-amd64-dev.iso", 2), "i686": ("dist/xii.iso", 1)}
 
 
 def shells(g, keys):
@@ -17,23 +15,22 @@ def shells(g, keys):
 
 
 def main():
-    for system, (iso, cpus) in SYSTEMS.items():
-        with tempfile.TemporaryDirectory() as tmp, Guest(
-                "-cdrom", iso, "-boot", "d", "-monitor", "none", "-nic", "none", "-vga", "std",
-                "-qmp", f"unix:{tmp}/qmp,server=on,wait=off", cpus=cpus) as g:
-            keys = Keys(f"{tmp}/qmp")
-            g.proc.stdin.write(b"wm --defaults\n")
-            g.proc.stdin.flush()
-            time.sleep(2)
-            counts = [shells(g, keys)]
-            for key, presses in ("ret", 5), ("q", 4):
-                keys.key("meta_l", True)
-                for _ in range(presses):
-                    keys.tap(key)
-                keys.key("meta_l", False)
-                counts.append(shells(g, keys))
-            assert counts == [1, 6, 2], (system, counts)
-            print(f"{system}: five terminals opened and four closed while Super was held: PASS")
+    with tempfile.TemporaryDirectory() as tmp, Guest(
+            "-cdrom", "dist/xii-amd64-dev.iso", "-boot", "d", "-monitor", "none", "-nic", "none", "-vga", "std",
+            "-qmp", f"unix:{tmp}/qmp,server=on,wait=off", ) as g:
+        keys = Keys(f"{tmp}/qmp")
+        g.proc.stdin.write(b"wm --defaults\n")
+        g.proc.stdin.flush()
+        time.sleep(2)
+        counts = [shells(g, keys)]
+        for key, presses in ("ret", 5), ("q", 4):
+            keys.key("meta_l", True)
+            for _ in range(presses):
+                keys.tap(key)
+            keys.key("meta_l", False)
+            counts.append(shells(g, keys))
+        assert counts == [1, 6, 2], counts
+        print("five terminals opened and four closed while Super was held: PASS")
 
 
 main()

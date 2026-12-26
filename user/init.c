@@ -74,14 +74,43 @@ static void reservepids(void)
         close(f);
     }
 }
+#define UPGRADE "/upgrade"
+#define KERNEL "/boot/kernel-amd64.elf"
+static void settle(const char *from)
+{
+    char path[192];
+    struct dirent60 d;
+    struct stat st;
+    int f=open(from,RD);
+    while (f>=0&&readdir(f,&d)>0) {
+        if (eq(d.name,".")||eq(d.name,"..")||join(path,sizeof(path),from,d.name)<0||stat(path,&st)<0) continue;
+        const char *to=path+sizeof(UPGRADE)-1;
+        if (st.type==DIR) {S(MKDIR,to,0755,0);settle(path);S(RMDIR,path,0,0);}
+        else if (!eq(to,"/bin/init")) S(RENAME,path,to,0);
+    }
+    if (f>=0) close(f);
+}
+static void upgrade(void)
+{
+    struct stat st;
+    int f;
+    if (stat(UPGRADE,&st)<0) return;
+    if (S(RENAME,UPGRADE KERNEL,KERNEL,0)==0&&(f=open("/kern/power",WR))>=0) put(f,"reboot");
+    put(1,"finishing the upgrade\n");
+    settle(UPGRADE);
+    S(RENAME,UPGRADE "/bin/init","/bin/init",0);
+    S(RMDIR,UPGRADE "/bin",0,0);
+    S(RMDIR,UPGRADE,0,0);
+}
 int main(int ac,char **av)
 {
     (void)ac;(void)av;
-    char *environment[]={"PATH=/bin:/usr/local/bin","USER=root","SHELL=/bin/sh","HOME=/home","LANG=C","TERM=xii","TMPDIR=/tmp",0};
+    char *environment[]={"PATH=/bin:/usr/local/bin","USER=root","SHELL=/bin/sh","ENV=/etc/shrc","HOME=/home","LANG=C","TERM=xii","TMPDIR=/tmp",0};
     uint delay=0;
     int text=0;
     struct mxtermios baseline;
     int have_tty=S(TTYGET,0,&baseline,0)==0;
+    upgrade();
     char host[65];
     int hf=open("/etc/hostname",RD);
     if(hf>=0){
@@ -92,7 +121,7 @@ int main(int ac,char **av)
         for(int i=0;i<n;i++)if((uchar)host[i]<33||(uchar)host[i]>126)ok=0;
         if(ok)S(HOSTNAME,host,n,1);
     }
-    if(have_tty)put(1,"XII 0.2.1\nType help for available commands.\n");
+    if(have_tty)put(1,VERSION "\n");
     reservepids();
     struct stat st;
     int rc=stat("/etc/rc",&st)?-1:fork();

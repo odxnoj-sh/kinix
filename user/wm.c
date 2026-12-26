@@ -80,7 +80,7 @@ static char *snarf;
 static int snarflen,snarfcap;
 enum {BA_NONE,BA_TERM,BA_CLOSE,BA_HIDE,BA_NEXT,BA_PREV,BA_MENU,BA_UP,BA_DOWN,BA_LEFT,BA_RIGHT,BA_RUP,BA_RDOWN,BA_RLEFT,BA_RRIGHT,BA_LAUNCH,BA_RELOAD,BA_QUIT,BA_SAVE,BA_WAKE};
 struct settings {
-	int w,h,scale,termscale,termfont,uifont,wallpaper,plain,wallmode,scrollback,autosave;
+	int w,h,scale,termscale,termfont,uifont,wallpaper,plain,wallmode,scrollback,autosave,ownframe,ownactive;
 	const char *wallpath,*startup;
 	struct fbpalette palette;
 	struct binding {uchar action;const char *program;} bind[256];
@@ -89,7 +89,7 @@ struct settings {
 static const struct settings defaults={
 	.termfont=AUTO,.uifont=AUTO,.wallpaper=-1,.scrollback=10000,.autosave=30,
 	.palette={FB_PALETTE_MAGIC,{
-		[DARK]={85,85,85},[FACE]={170,170,170},[LIGHT]={255,255,255},[WHITE]={255,255,255},[8]={0,0,0},{36,36,36},{48,60,72},{16,28,56},
+		[DARK]={85,85,85},[ACTIVE]={128,0,0},[FACE]={170,170,170},[LIGHT]={255,255,255},[WHITE]={255,255,255},[8]={0,0,0},{36,36,36},{48,60,72},{16,28,56},
 		{16,56,56},{24,48,32},{64,24,36},{100,88,68}
 	}},
 #define BIND(c) KEY_WM_BIND_BASE+(c)-'a'
@@ -210,7 +210,13 @@ static int rows(struct window*q){return clamp((q->h-TBAR-FRAME-U(2))/CH,0,H/CH);
 static int minw(void){return TEXTX+FRAME+U(6)+CW;}
 static int minh(void){return TBAR+FRAME+CH+U(2);}
 static void title(char*s,int i){
-	const char*p=windows[i].name;while(*p)*s++=*p++;*s++=' ';s[fmtint(s,i+1)]=0;
+	static const struct{int value;const char*digits;}roman[]={{1000,"M"},{900,"CM"},{500,"D"},{400,"CD"},{100,"C"},{90,"XC"},
+		{50,"L"},{40,"XL"},{10,"X"},{9,"IX"},{5,"V"},{4,"IV"},{1,"I"}};
+	const char*p=windows[i].name;while(*p)*s++=*p++;*s++=' ';
+	int n=i+1;
+	for(uint k=0;k<sizeof(roman)/sizeof(*roman);k++)
+		for(;n>=roman[k].value;n-=roman[k].value)for(p=roman[k].digits;*p;)*s++=*p++;
+	*s=0;
 }
 static int rowcells(struct window*q,int row){
 	int n=q->length[row%q->depth];
@@ -301,7 +307,7 @@ static void frame(int i){
 	raised(x+FRAME,y+FRAME,w-2*FRAME,TITLE,active?ACTIVE:FACE);
 	fill(x+FRAME,y+TBAR-U(1),w-2*FRAME,U(1),BORDER);
 	fill(x+FRAME,y+TBAR,w-2*FRAME,h-TBAR-FRAME,WHITE);
-	char label[24];title(label,i);
+	char label[64];title(label,i);
 	label[clamp((w-2*FRAME-U(4))/U(ui.cw),0,(int)sizeof(label)-1)]=0;
 	text(x+(w-textw(label))/2,y+FRAME+U(2),label,active?WHITE:BLACK);
 	if(q->frame){q->total=q->first=0;scrollbar(q);drawframe(q);return;}
@@ -474,6 +480,8 @@ static void savecursor(void){
 }
 
 static const char *wallnames[]={"black","graphite","slate","navy","teal","forest","wine","sand"};
+static const uchar wallframe[8][3]={{152,152,152},{164,164,160},{156,166,178},{158,166,184},{154,176,172},{164,176,156},{184,164,166},{190,178,150}};
+static const uchar wallactive[8][3]={{0,0,0},{64,64,64},{56,76,104},{0,0,112},{0,88,88},{24,84,36},{120,0,32},{112,72,32}};
 static int wallcolor(void){return conf.wallpaper<0?WHITE:8+conf.wallpaper;}
 static uchar *wall;
 static struct {int w,h,left,top,dw,dh;} fit;
@@ -490,6 +498,16 @@ static int rgb(const char *s,uchar *out){
 	for(int j=0;j<3;j++){int a=hex(s[2*j]),b=hex(s[2*j+1]);if(a<0||b<0)return -1;v[j]=a*16+b;}
 	for(int j=0;j<3;j++)out[j]=v[j];
 	return 0;
+}
+static void setframe(uchar (*color)[3]){
+	for(int i=0;i<3;i++){int c=color[FACE][i];color[LIGHT][i]=clamp(c*3/2,0,255);color[DARK][i]=c/2;}
+}
+static void matchwall(void){
+	if(conf.wallpath||conf.wallpaper<0||conf.wallpaper>7)return;
+	if(!conf.ownactive)for(int i=0;i<3;i++)palette.rgb[ACTIVE][i]=wallactive[conf.wallpaper][i];
+	if(conf.ownframe)return;
+	for(int i=0;i<3;i++)palette.rgb[FACE][i]=wallframe[conf.wallpaper][i];
+	setframe(palette.rgb);
 }
 static int setwall(const char *s){
 	conf.wallpath=0;
@@ -675,7 +693,7 @@ static void openmenu(void){
 	for(int i=0;i<7;i++)menuadd(ops[i],-1);
 	for(int z=count-1;z>=0&&(menucount+1)*U(ui.ch+4)+U(2)<=H;z--){
 		int i=order[z];if(!windows[i].hidden||windows[i].pid<=0)continue;
-		char label[24];title(label,i);menuadd(label,i);
+		char label[64];title(label,i);menuadd(label,i);
 	}
 	menuopen(S_MENU);
 }
@@ -1744,10 +1762,10 @@ static int configkey(char *k,char *v){
 	uchar (*color)[3]=conf.palette.rgb;
 	if(eq(k,"color.background"))return rgb(v,color[WHITE]);
 	if(eq(k,"color.text"))return rgb(v,color[BLACK]);
-	if(eq(k,"color.active"))return rgb(v,color[ACTIVE]);
+	if(eq(k,"color.active")){conf.ownactive=1;return rgb(v,color[ACTIVE]);}
 	if(eq(k,"color.border"))return rgb(v,color[BORDER]);
 	if(!eq(k,"color.frame")||rgb(v,color[FACE])<0)return -1;
-	for(int i=0;i<3;i++){int c=color[FACE][i];color[LIGHT][i]=clamp(c*3/2,0,255);color[DARK][i]=c/2;}
+	conf.ownframe=1;setframe(color);
 	return 0;
 }
 static char message[PATHMAX+48];
@@ -1803,7 +1821,7 @@ static const char *apply(int fb){
 	scale=conf.scale?conf.scale:W>=3840?3:W>=2560?2:1;
 	termscale=conf.termscale?conf.termscale:scale;
 	if(W/scale<320||H/scale<200||H<minh()||W<minw())return "scale too large for this resolution";
-	COLS=W/CW;palette=conf.palette;colorcube(0);
+	COLS=W/CW;palette=conf.palette;matchwall();colorcube(0);
 	if(loadwall()<0)return "invalid or unreadable wallpaper";
 	pixels=malloc(W*H);under=malloc(UNDER_W*UNDER_H);
 	if(!pixels||!under)return "insufficient memory for selected resolution";

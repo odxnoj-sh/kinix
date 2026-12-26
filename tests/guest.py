@@ -8,6 +8,9 @@ import socket
 import subprocess
 import threading
 import time
+from pathlib import Path
+
+VERSION = (Path(__file__).resolve().parent.parent / "root/etc/version").read_bytes()
 
 
 class Guest:

@@ -1,0 +1,3 @@
+HISTFILE=$HOME/.history
+HISTSIZE=1000
+test -f "$HOME/.shrc" && . "$HOME/.shrc"

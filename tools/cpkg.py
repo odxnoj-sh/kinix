@@ -17,14 +17,10 @@ def build(args):
     data=args.binary.read_bytes()
     if args.data:
         arch,default_abi='any',0
-    elif len(data)<52 or data[:4]!=b'\x7fELF' or data[5:7]!=bytes((1,1)):
-        raise ValueError('invalid ELF header')
-    elif data[4]==1 and data[16:20]==bytes((2,0,3,0)):
-        arch,default_abi='i686',84
-    elif len(data)>=64 and data[4]==2 and data[7:9]==bytes((255,2)) and data[16:20]==bytes((2,0,62,0)):
+    elif len(data)>=64 and data[:7]==b'\x7fELF\2\1\1' and data[7:9]==bytes((255,2)) and data[16:20]==bytes((2,0,62,0)):
         arch,default_abi='x86_64',2
     else:
-        raise ValueError('unsupported executable architecture or ABI')
+        raise ValueError('not an XII program')
     if args.abi is None:
         args.abi=default_abi
     if not re.fullmatch('[a-z][a-z0-9-]{0,23}',args.name):raise ValueError('invalid name')
@@ -35,7 +31,7 @@ def build(args):
     if not (0<=args.revision<=2147483647 and 0<=args.abi<=2147483647):raise ValueError('invalid revision or ABI')
     if not args.url.startswith('https://') or any(ord(c)<=32 or ord(c)>=127 or c=='|' for c in args.url):
         raise ValueError('invalid HTTPS asset directory')
-    if len(data)>(33554432 if args.data else 16777216 if arch=='x86_64' else 2097152):raise ValueError('payload exceeds client limit')
+    if len(data)>(33554432 if args.data else 16777216):raise ValueError('payload exceeds client limit')
     meta='|'.join(fields)
     payload=('usr/local/share/' if args.data else 'usr/local/bin/')+args.name
     stream=io.BytesIO()

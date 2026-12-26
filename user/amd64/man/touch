@@ -1,5 +1,0 @@
-touch [-acm] [-d time | -r ref_file | -t time | -T time] file ...
-Set the access and modification time to now and create missing files. -a and
--m set only one of them, -c creates nothing, -r copies the times of a file.
--d takes 2026-12-24T15:04:05, -t takes [[CC]YY]MMDDhhmm[.SS] and -T seconds
-since 1970. Times are UTC.

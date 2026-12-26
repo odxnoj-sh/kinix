@@ -1,3 +1,7 @@
-ls [-al] [path ...]
-List directory entries or named files. -a includes dot names. -l shows
-type, permissions, hard-link count and stored length in bytes.
+ls [-1AacdFfHhiLlnpqRrtUu] [file ...]
+List directories and files. -a includes names starting with a dot, -A leaves
+out . and .., -d lists a directory itself, -R goes into subdirectories.
+-l shows mode, links, owner, group, size and time; -n with numeric owners, -h
+with short sizes, -i with inode numbers. -t sorts by time, -S by size, -U not
+at all, -r reverses. -c and -u use the change and access time. -F marks file
+types, -L shows what links point to.

@@ -8,7 +8,7 @@ ROOT=Path(__file__).resolve().parent.parent
 SRC=r'''#include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "kernel/amd64/disk.c"
+#include "kernel/disk.c"
 #define NS 65536
 static uint8_t media[NS][512],base[NS][512];
 static unsigned ops,cut=~0u;
@@ -18,6 +18,7 @@ void *physical_window(uint64_t at,int device) { (void)at; (void)device; return 0
 uint64_t alloc_page(void) { return 0; }
 uint64_t alloc_table(void) { return (uintptr_t)calloc(1,4096); }
 uint64_t free_bytes(void) { return 1<<30; }
+void free_page(uint64_t frame) { (void)frame; }
 uint64_t total_bytes(void) { return 1<<30; }
 int grow_table(void *table,int *count,size_t size) { *(void **)table=calloc(*count=4096/size,size); return 0; }
 void *alloc_block(uint64_t bytes) { static uint8_t block[GROUP*512]; assert(bytes==sizeof(block)); return block; }

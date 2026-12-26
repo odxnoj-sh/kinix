@@ -5,9 +5,7 @@
 static int res(int r){if(r<0){errno=r==-25?ENOTTY:r==-22?EINVAL:r==-4?EINTR:EIO;return -1;}return r;}
 int tcgetattr(int f,struct termios*t){return res(mx_call(MX_SYS_TTYGET,f,(unsigned long)t,0));}
 int tcsetattr(int f,int action,const struct termios*t){struct termios v=*t;v.c_iflag&=IGNCR|ICRNL|INLCR;v.c_oflag&=OPOST|ONLCR;v.c_cflag=0;v.c_lflag&=63;
-#ifdef __x86_64__
  if(!(v.c_lflag&ICANON))v.c_iflag|=MX_VTKEY;
-#endif
  return res(mx_call(MX_SYS_TTYSET,f,(unsigned long)&v,action));}
 pid_t tcgetpgrp(int f){return res(mx_call(MX_SYS_TTYGETPGRP,f,0,0));}
 int tcsetpgrp(int f,pid_t p){return res(mx_call(MX_SYS_TTYSETPGRP,f,p,0));}

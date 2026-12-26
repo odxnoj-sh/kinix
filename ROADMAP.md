@@ -13,17 +13,18 @@
 
 ## 2. One copy of everything
 
-- [done] One PS/2 keyboard and mouse driver for both kernels
+- [done] One PS/2 keyboard and mouse driver instead of two
 - [done] One set of helpers in `user/rt.c` instead of one per program
 - [done] One reader for `wm.conf`
-- [done] The x86_64 C library uses the shared `libc/src` files where they match
+- [done] One architecture: the 32-bit i686 version is gone since 0.3
 
 ## 3. Kernel
 
 - [done] `fork` shares memory until somebody writes to it
-- [done] x86_64: process, open file, pipe and terminal tables that grow
-- [done] x86_64: 256 descriptors in one process instead of 64
-- [done] i686: higher limits for processes, descriptors, terminals and arguments
+- [done] Process, open file, pipe and terminal tables that grow
+- [done] 256 descriptors in one process instead of 64
+- [done] A waiting program costs no processor time
+- [done] The browser is called `stray`, and its search engine is a setting
 
 ## 4. Browser
 
@@ -36,10 +37,9 @@ No JavaScript, now or later.
 ## 5. Programs
 
 - [done] `apex` and `ed` open files of any size
-- [done] The i686 shell takes lines, words and variables of any size
-- [done] The network comes up by itself on i686 too
 - [done] `cpkg` downloads six packages at a time and takes several names
 - [done] `git`, `curl`, `vim`, `bash`, `rsync` and Python are packages
+- [done] `upgrade-xii` moves an installed system to a newer version
 
 ## 6. USB disks
 
@@ -59,8 +59,6 @@ No JavaScript, now or later.
 
 ## Later
 
-New work is x86_64 only. The i686 version stays as it is.
-
 - USB 3 hubs
 - Keyboard layouts and typing letters outside ASCII
 - IPv6
@@ -68,4 +66,5 @@ New work is x86_64 only. The i686 version stays as it is.
 - Settings program for `wm`
 - Intel AX200 and newer wireless, 2.5 gigabit Ethernet
 - Battery and sleep
-- Running on a real machine, starting with the one in the hardware list
+- USB keyboards and mice on PCs from before about 2010 (OHCI, UHCI)
+- Sound and Wi-Fi on more real machines

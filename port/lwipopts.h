@@ -14,7 +14,6 @@
 #define MEM_ALIGNMENT __SIZEOF_POINTER__
 #define TCP_MSS 1460
 #define TCP_QUEUE_OOSEQ 1
-#ifdef __x86_64__
 #define IP_REASSEMBLY 1
 #define IP_REASS_MAX_PBUFS 64
 #define IP_FRAG 1
@@ -35,18 +34,6 @@
 #define MEMP_NUM_TCP_SEG 2048
 #define MEMP_NUM_UDP_PCB 256
 #define MEMP_NUM_RAW_PCB 16
-#else
-#define IP_REASSEMBLY 0
-#define IP_FRAG 0
-#define LWIP_TCP_KEEPALIVE 0
-#define TCP_WND (16*TCP_MSS)
-#define TCP_SND_BUF (8*TCP_MSS)
-#define TCP_OOSEQ_MAX_PBUFS 16
-#define MEM_SIZE 49152
-#define PBUF_POOL_SIZE 32
-#define MEMP_NUM_TCP_PCB 6
-#define MEMP_NUM_TCP_SEG 64
-#endif
 #define LWIP_TCP_TIMESTAMPS 0
 #define LWIP_TCP_PCB_NUM_EXT_ARGS 1
 #define SYS_LIGHTWEIGHT_PROT 0

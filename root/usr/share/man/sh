@@ -1,9 +1,18 @@
-sh [-e] [script [args...]] or sh [-e] -c command [name [args...]].
--e (including -ec) stops on a failed pipeline unless its status is tested by &&
-or ||. This is a limited shell, not full POSIX grammar. Use quotes to group
-words, export to set environment variables, and pipes or redirections to
-connect descriptors. Lines, words, pipelines and variables can have any size
-that fits in memory; a command gets at most 1024 words and 32 KiB. Separate
-commands with semicolons. && and || test the previous exit status.
-Interactive sh and sh -i print a greeting and offer history and line editing.
-Ctrl-C cancels the input line; foreground job interruption is not supported.
+sh [-e] [script [args...]] or sh -c command [name [args...]]
+The shell is oksh, the portable OpenBSD Korn shell: functions, loops, case,
+arithmetic, here documents, command substitution, arrays and aliases.
+
+Keys: arrows move and recall earlier commands, Tab completes file names,
+Ctrl-R searches the history, Ctrl-A and Ctrl-E go to the start and the end.
+set -o vi switches to vi keys.
+
+Ctrl-C interrupts the running command and Ctrl-Z stops it. jobs lists the
+stopped and background commands, fg and bg continue them, kill %1 ends one.
+
+An interactive shell reads /etc/shrc and then ~/.shrc, so your aliases and
+your prompt go there. The prompt is only $ or # until you change it:
+  PS1='\w \$ '         show the folder
+  PS1='\u@\h \w \$ '   show the user and the computer too
+Commands are remembered in ~/.history. HISTSIZE is how many.
+
+At boot init runs /etc/rc once with this shell before the first prompt.

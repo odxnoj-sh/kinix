@@ -153,7 +153,7 @@ static void help_test(void){
  assert(nwins==before+1);
  struct win*q=wins+1;
  assert(q->used&&q->kind==W_OUT);
- assert(q->rows[0].n>0&&!memcmp(q->rows[0].s,"apex keys",9));
+ assert(q->rows[0].n>0&&!memcmp(q->rows[0].s,"left click",10));
  puts("help pane opens with the key reference: PASS");
 }
 static void render_test(void){
@@ -225,7 +225,7 @@ static void big_test(void){
  disk=malloc(LINES_*60+300000);disksize=diskat=0;
  for(int i=0;i<LINES_;i++)disksize+=sprintf(disk+disksize,"line %d of a file with many lines\n",i);
  memset(disk+disksize,'w',250000);disksize+=250000;
- assert(openarg("/tmp/big")==0);
+ assert(openarg("/","/tmp/big")==0);
  struct win*q=wins;
  assert(q->nrows==LINES_+1&&q->rows[LINES_].n==250000&&!memcmp(q->rows[70000].s,"line 70000 of",13));
  static char back[1<<23];assert(flat(q,back)==disksize&&!memcmp(back,disk,disksize));
@@ -261,7 +261,62 @@ static void layout_test(void){
  }
  puts("panes share every screen height evenly: PASS");
 }
+static void keys_(const char*p){while(*p)inkey((uchar)*p++);}
+static int holds(struct win*q,const char*want){static char d[4096];int n=flat(q,d);return n==(int)strlen(want)&&!memcmp(d,want,n);}
+static void typing_test(void){
+ reset();start_file("/tmp/t");
+ struct win*q=wins;
+ keys_("\tif (a)\n\tgo();\nend");
+ assert(holds(q,"\tif (a)\n\t\tgo();\n\t\tend"));
+ inkey(26);assert(holds(q,"\tif (a)\n\t\tgo();\n\t\t"));
+ inkey(25);assert(holds(q,"\tif (a)\n\t\tgo();\n\t\tend"));
+ inkey(5);const char*paste="\n  x\n  y";feed((uchar*)paste,8);
+ assert(holds(q,"\tif (a)\n\t\tgo();\n\t\tend\n  x\n  y"));
+ reset();start_file("/tmp/t");
+ keys_("one two");inkey(26);assert(holds(q,"one "));inkey(26);assert(holds(q,"")&&!q->undon);
+ keys_("one two");inkey(1);inkey(0);for(int i=0;i<3;i++)inkey(KEY_RIGHT);
+ assert(q->hassel&&q->sc==0&&q->ec==3);
+ keys_("1");assert(holds(q,"1 two")&&!q->mark);
+ inkey(26);assert(holds(q,"one two"));inkey(25);assert(holds(q,"1 two"));
+ puts("indent, paste, word undo, keyboard selection and replacing: PASS");
+}
+static void order_(const char*s){inkey(15);assert(renaming==2);keys_(s);inkey('\n');assert(!renaming);}
+static void order_test(void){
+ reset();start_file("/tmp/t");
+ struct win*q=wins;
+ keys_("alpha\nbeta\nalpha");
+ order_("2");assert(q->row==1&&q->col==0);
+ order_("99");assert(q->row==2);
+ order_("/alpha");assert(q->row==2&&q->hassel);
+ order_("/");assert(q->row==0);
+ order_("Look beta");assert(q->row==1);
+ inkey(15);inkey(KEY_UP);assert(!strcmp(renamebuf,"Look beta"));
+ uchar esc=27;feed(&esc,1);assert(!renaming);
+ order_("Del");assert(q->used&&!strcmp(notice,"not saved"));
+ keys_("x");order_("Del");assert(q->used);order_("Del");assert(!q->used&&quit);
+ reset();start_file("/tmp/t");keys_("x");
+ inkey(17);assert(!quit);inkey(KEY_UP);inkey(17);assert(!quit);inkey(17);assert(quit);
+ puts("orders for lines, searching and commands, unsaved text is kept once: PASS");
+}
+static void jump_test(void){
+ char text[]="1\n22\n333\n4444\n";
+ reset();int i=allocwin(W_OUT);struct win*q=wins+i;copystr(q->dir,PATHW,"/tmp");
+ out_append(q,"a.c:4:3: error\na.c:2: bad\n",27);
+ disk=text;disksize=sizeof(text)-1;diskat=0;
+ inkey(KEY_UP);inkey(KEY_UP);assert(q->row==0);
+ out_append(q,"more\n",5);assert(q->row==0);
+ inkey('\n');
+ assert(nwins==2&&eq(cur()->name,"/tmp/a.c")&&cur()->row==3&&cur()->col==2);
+ inkey(20);assert(cur()==q);inkey(KEY_DOWN);inkey(12);
+ assert(cur()->row==1&&nwins==2);
+ inkey(4);layout();assert(pane_h[0]==1&&pane_h[1]==22);inkey(4);
+ keys_("Z");assert(getfile(cur())<0&&holds(cur(),"1\nZ22\n333\n4444\n"));
+ diskat=0;assert(getfile(cur())==1&&holds(cur(),text)&&!cur()->modified);
+ disk=0;big=0;
+ puts("jumping from an error to its line, panes and Get: PASS");
+}
 int main(void){
+ typing_test();order_test();jump_test();
  tabs_test();layout_test();model_test();big_test();runaway_test();edit_test();snarf_test();look_test();tagclick_test();bodymouse_test();rename_test();help_test();render_test();output_test();
  return 0;
 }
@@ -272,7 +327,7 @@ if __name__ == '__main__':
         src = tmp / 'apex.c'
         src.write_text(APEX)
         exe = tmp / 'apextest'
-        subprocess.run(['gcc', '-g', '-O2', '-w', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-DXII_AMD64', '-I' + str(ROOT / 'tests/host'), '-fno-builtin', '-ffunction-sections', '-fdata-sections',
+        subprocess.run(['gcc', '-g', '-O2', '-w', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-I' + str(ROOT / 'tests/host'), '-fno-builtin', '-ffunction-sections', '-fdata-sections',
                         '-Wno-pointer-to-int-cast', '-Wno-int-to-pointer-cast', '-I' + str(ROOT), str(src), str(ROOT / 'user/rt.c'),
                         '-Wl,--gc-sections', '-o', str(exe)], check=True)
         subprocess.run([str(exe)], check=True, env={'ASAN_OPTIONS': 'detect_leaks=0'})

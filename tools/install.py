@@ -1,15 +1,7 @@
-#!/usr/bin/env python3
-"""Create a new BIOS-bootable XII image; never write a physical device."""
-import argparse
-import os
-from pathlib import Path
 import struct
 import time
-import tempfile
 
-ROOT = Path(__file__).resolve().parent.parent
 BS = 1024
-JOURNAL = 136
 
 
 def bitmap(bits, used):
@@ -21,16 +13,12 @@ def bitmap(bits, used):
     return data
 
 
-def format_minix(f, start, blocks, packed=None, extra=(), live=False, inodes=768, room=0):
-
-
+def format_minix(f, blocks, packed, inodes, room):
     entries = {'/': (0o40755, b'')}
-    for name in (*extra, 'bin', 'etc', 'home', 'usr', 'var', 'tmp', 'xii',
+    for name in ('net', 'bin', 'etc', 'home', 'usr', 'var', 'tmp', 'xii',
                  'dev', 'kern', 'proc', 'var/log', 'var/run', 'etc/cpkg', 'etc/cpkg/keys', 'var/db', 'var/db/cpkg', 'var/cache', 'var/cache/cpkg', 'usr/share', 'usr/share/misc', 'usr/share/man', 'usr/local', 'usr/local/bin', 'usr/local/lib', 'usr/local/share'):
         entries['/' + name] = (0o41777 if name == 'tmp' else 0o40755, b'')
     entries['/.xii-root'] = (0o100444, b'XII root v1\n')
-    if packed is None:
-        packed = (ROOT / 'build/root').read_bytes()
     pos = 0
     while pos < len(packed):
         if len(packed) - pos < 68:
@@ -38,15 +26,13 @@ def format_minix(f, start, blocks, packed=None, extra=(), live=False, inodes=768
         size, raw = struct.unpack_from('<I64s', packed, pos)
         name = raw.split(b'\0', 1)[0].decode('ascii')
         pos += 68
-        if name == '/bin/setup-xii' and not live:
-            pos += size
-            continue
         if (not name.startswith('/') or size > len(packed) - pos or
                 name in entries or any(not x or x in ('.', '..') or len(x) > 60
                                        for x in name[1:].split('/'))):
             raise ValueError('invalid root manifest entry: ' + name)
-        entries[name] = (0o100555 if name.startswith('/bin/') else 0o100644,
-                         packed[pos:pos+size])
+        mode = 0o104555 if name in ('/bin/su', '/bin/passwd', '/bin/may') else \
+            0o100555 if name.startswith('/bin/') else 0o100600 if name == '/etc/shadow' else 0o100644
+        entries[name] = (mode, packed[pos:pos+size])
         pos += size
         parent = name.rsplit('/', 1)[0] or '/'
         while parent not in entries:
@@ -68,7 +54,7 @@ def format_minix(f, start, blocks, packed=None, extra=(), live=False, inodes=768
     if first >= blocks or first > 65535:
         raise ValueError('invalid MINIX geometry')
     def put(block, data):
-        f.seek(start + block * BS)
+        f.seek(block * BS)
         f.write(data)
     nextzone = first
     def alloc(data):
@@ -104,52 +90,10 @@ def format_minix(f, start, blocks, packed=None, extra=(), live=False, inodes=768
             end = offset + 256 ** depth
             pointers.append(indirect(zs[offset:end], depth))
             offset = end
-        f.seek(start + (2 + imap + zmap)*BS + (i-1)*64)
+        f.seek((2 + imap + zmap)*BS + (i-1)*64)
         f.write(struct.pack('<4H14I', mode, links, 0, 0, len(data), now, now, now, *pointers))
     put(1, struct.pack('<I6H2I3HB', inodes, 0, imap, zmap, first, 0, 0,
                        0x7fffffff, blocks, 0x4d5a, 0, BS, 0))
     put(2, bitmap(inodes + 1, range(len(ids)+1)))
     zones = bitmap(blocks-first+1, range(nextzone-first+1))
     put(2+imap, zones.ljust(zmap*BS, b'\xff'))
-
-
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('image', type=Path)
-    p.add_argument('--fs-mib', type=int, default=32, help='MINIX root partition size, 4..128 MiB')
-    args = p.parse_args()
-    if not 4 <= args.fs_mib <= 128:
-        p.error('--fs-mib must be 4..128')
-    mbr = bytearray((ROOT / 'build/mbr.bin').read_bytes())
-    boot = (ROOT / 'build/diskboot.bin').read_bytes()
-    kernel = (ROOT / 'build/kernel.bin').read_bytes()
-    if len(mbr) != 512 or mbr[432:440] != b'MXDISK1\0' or mbr[510:] != b'\x55\xaa':
-        p.error('invalid MBR')
-    if not 0 < len(boot) <= 2048 or not 0 < len(kernel) <= 16 * 1024 * 1024:
-        p.error('invalid bootloader or kernel size')
-    payload = kernel.ljust((len(kernel) + 2047) // 2048 * 2048, b'\0')
-    start = (5 + len(payload) // 512 + JOURNAL + 2047) // 2048 * 2048
-    blocks = args.fs_mib * 1024
-    sectors = blocks * 2
-
-    struct.pack_into('<I', mbr, 440, start - JOURNAL)
-    struct.pack_into('<B3sB3sII', mbr, 446, 0x80, b'\xfe\xff\xff',
-                     0x81, b'\xfe\xff\xff', start, sectors)
-
-
-    if args.image.exists() or args.image.is_symlink():
-        raise FileExistsError(args.image)
-    with tempfile.NamedTemporaryFile(dir=args.image.parent, prefix='.xii-', delete=True) as f:
-        f.truncate((start + sectors) * 512)
-        f.write(mbr)
-        f.write(boot.ljust(2048, b'\0'))
-        f.write(payload)
-        format_minix(f, start * 512, blocks)
-        f.flush()
-        os.fsync(f.fileno())
-        os.link(f.name, args.image)
-    print(f'{args.image}: BIOS boot, MINIX V3 partition at LBA {start}, {args.fs_mib} MiB')
-
-
-if __name__ == '__main__':
-    main()

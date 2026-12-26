@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Press keys and move the mouse while both systems boot and require both to work afterwards."""
+"""Press keys and move the mouse during boot and require both to work afterwards."""
 from pathlib import Path
 import tempfile
 import threading
@@ -10,7 +10,7 @@ from guest import Guest, Keys
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def check(image, name, held):
+def check(held):
     with tempfile.TemporaryDirectory() as tmp:
         stop = threading.Event()
 
@@ -29,7 +29,7 @@ def check(image, name, held):
         presser = threading.Thread(target=press)
         presser.start()
         try:
-            guest = Guest("-cdrom", str(ROOT / image), "-boot", "d", "-monitor", "none", "-nic", "none", "-vga", "std",
+            guest = Guest("-cdrom", str(ROOT / "dist/xii-amd64-dev.iso"), "-boot", "d", "-monitor", "none", "-nic", "none", "-vga", "std",
                           "-qmp", f"unix:{tmp}/qmp,server=on,wait=off", cpus=1)
         finally:
             stop.set()
@@ -40,10 +40,9 @@ def check(image, name, held):
             assert "kbd i8042\n" in devices and "mouse i8042\n" in devices, devices
             keys.type("echo pressed\n")
             g.until(b"\npressed\n# ", 10)
-    print(f"{name}: keyboard and mouse after {held} during boot PASS")
+    print(f"keyboard and mouse after {held} during boot PASS")
 
 
 if __name__ == "__main__":
-    for image, name in (("dist/xii-amd64-dev.iso", "x86_64"), ("dist/xii.iso", "i686")):
-        for held in ("ret", "shift"):
-            check(image, name, held)
+    for held in ("ret", "shift"):
+        check(held)

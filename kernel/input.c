@@ -27,19 +27,26 @@ static int reply(int aux)
 	}
 	return -1;
 }
-static int acked(int aux)
+static int command(int aux, int c)
 {
-	for (int i = 0, b; i < 64 && (b = reply(aux)) >= 0; i++)
-		if (b == 0xfa)
-			return 1;
+	for (int tries = 0, b = 0xfe; tries < 3 && b == 0xfe; tries++) {
+		if (aux) {
+			if (kbdwait() < 0)
+				return 0;
+			out(0x64, 0xd4);
+		}
+		if (kbdwait() < 0)
+			return 0;
+		out(0x60, c);
+		for (int i = 0; i < 64 && (b = reply(aux)) >= 0 && b != 0xfe; i++)
+			if (b == 0xfa)
+				return 1;
+	}
 	return 0;
 }
 static int kbdcmd(int c)
 {
-	if (kbdwait() < 0)
-		return 0;
-	out(0x60, c);
-	return acked(0);
+	return command(0, c);
 }
 
 static int keyboard(void)
@@ -77,10 +84,46 @@ static int keyboard(void)
 
 #define MOUSEQ 128u
 static struct mouse_event mouseq[MOUSEQ];static unsigned mr,mw;
-static int mousecmd(int c){if(kbdwait()<0)return 0;out(0x64,0xd4);if(kbdwait()<0)return 0;out(0x60,c);return acked(32);}
+static struct {
+ int width,crc,clickpad,stick;
+ int fingers,known,x[5],y[5];
+ int dx,dy,wheel,buttons,stickbuttons;
+ int most,travel;uint down;
+} pad;
+static int mousecmd(int c){return command(32,c);}
+static int mousestatus(uchar *r){
+ if(!mousecmd(0xe9))return 0;
+ for(int i=0;i<3;i++){int b=reply(32);if(b<0)return 0;r[i]=b;}
+ return 1;
+}
+static int padquery(int query,uchar *r){
+ if(!mousecmd(0xe6))return 0;
+ for(int i=6;i>=0;i-=2)if(!mousecmd(0xe8)||!mousecmd(query>>i&3))return 0;
+ return mousestatus(r);
+}
+static int elantech(void){
+ static const uchar knock[]={0xf5,0xe6,0xe6,0xe6},absolute[]={0xf8,0,0xf8,7,0xf8,0,0xf8,1,0xe6};
+ uchar r[3];
+ for(uint i=0;i<sizeof(knock);i++)if(!mousecmd(knock[i]))return 0;
+ if(!mousestatus(r)||r[0]!=0x3c||r[1]!=3||(r[2]!=0xc8&&r[2]!=0))return 0;
+ if(!padquery(1,r)||(r[0]&15)<6)return 0;
+ pad.crc=r[1]&0x40;pad.clickpad=r[1]&0x10;
+ if(!padquery(2,r))return 0;
+ pad.stick=r[0]&0x80;
+ if(!padquery(0,r))return 0;
+ int width=(r[0]&15)<<8|r[1];
+ if(width<500)return 0;
+ for(uint i=0;i<sizeof(absolute);i++)if(!mousecmd(absolute[i]))return 0;
+ pad.width=width;
+ return 1;
+}
 static void mouseinit(void){
  if(kbdwait()<0)return;
  out(0x64,0xa8);
+ if(!mousecmd(0xf6))return;
+ int found=0;
+ for(int i=0;i<3&&!found;i++)found=elantech();
+ if(found){hasmouse=mousecmd(0xf4)?2:0;return;}
  if(!mousecmd(0xf6))return;
  if(mousecmd(0xf3)&&mousecmd(200)&&mousecmd(0xf3)&&mousecmd(100)&&mousecmd(0xf3)&&mousecmd(80)&&mousecmd(0xf2)){
   int id=reply(32);
@@ -108,9 +151,78 @@ static void mousepush(struct mouse_event e){
  mouseq[mw++%MOUSEQ]=e;
 }
 void mousemove(int dx,int dy,int buttons,int wheel){mousepush((struct mouse_event){dx,dy,buttons|(super?MOUSE_SUPER:0),wheel});}
-static uchar packet[4];static int packetcount;static uint packettime;
+static uchar packet[6];static int packetcount;static uint packettime;
+static int padcount(int bits){int n=0;for(;bits;bits&=bits-1)n++;return n;}
+static int padbutton(int fingers){return fingers>2?4:fingers==2?2:1;}
+static int padstick(void){return pad.stick&&(packet[3]&15)==6;}
+static int padvalid(void){
+ if(!padstick())return pad.crc?!(packet[3]&8):(packet[3]&0x1c)==0x10;
+ return !(packet[0]&0xc8)&&packet[1]==(packet[3]&16)<<3&&packet[2]==(packet[3]&32)<<2&&(packet[3]^(packet[0]&0x30))==0x36;
+}
+static void padfingers(int fingers){
+ int was=pad.fingers;
+ if(fingers==was)return;
+ pad.fingers=fingers;pad.known&=fingers;
+ pad.dx=pad.dy=pad.wheel=0;
+ if(!was){pad.down=ticks;pad.most=pad.travel=0;}
+ if(padcount(fingers)>pad.most)pad.most=padcount(fingers);
+ if(!fingers&&!pad.buttons&&(uint)(ticks-pad.down)<20&&pad.travel<pad.width/20){
+  mousemove(0,0,padbutton(pad.most)|pad.stickbuttons,0);
+  mousemove(0,0,pad.stickbuttons,0);
+ }
+}
+static void padmove(int dx,int dy){
+ int x=0,y=0,wheel=0,step=pad.width/20;
+ pad.travel+=(dx<0?-dx:dx)+(dy<0?-dy:dy);
+ if(pad.buttons||padcount(pad.fingers)<2){
+  pad.dx+=dx*1200;pad.dy+=dy*1200;
+  x=pad.dx/pad.width;y=pad.dy/pad.width;
+  pad.dx-=x*pad.width;pad.dy-=y*pad.width;
+ }else if(padcount(pad.fingers)==2){
+  pad.wheel+=dy;wheel=pad.wheel/step;pad.wheel-=wheel*step;
+ }
+ if(x||y||wheel)mousemove(x,-y,pad.buttons|pad.stickbuttons,wheel);
+}
+static void padpacket(void){
+ if(padstick()){
+  if(packet[4]==0x80||packet[5]==0x80||packet[1]>>7==packet[4]>>7||packet[2]>>7==packet[5]>>7)return;
+  pad.stickbuttons=packet[0]&7;
+  mousemove(packet[4]-256+(packet[1]<<1),256-(packet[2]<<1)-packet[5],pad.buttons|pad.stickbuttons,0);
+  return;
+ }
+ int type=packet[3]&3,dx=0,dy=0;
+ if(type==0)padfingers(packet[1]&31);
+ int pressed=packet[0]&3;
+ if(!pad.clickpad||!pressed||!pad.buttons){
+  if(pad.clickpad&&pressed)pressed=padbutton(padcount(pad.fingers));
+  if(pressed!=pad.buttons){pad.buttons=pressed;pad.travel=pad.width;mousemove(0,0,pressed|pad.stickbuttons,0);}
+ }
+ if(type==1){
+  int id=(packet[3]>>5)-1,x=(packet[1]&15)<<8|packet[2],y=(packet[4]&15)<<8|packet[5];
+  if(id<0||id>4)return;
+  if(pad.known&1<<id){dx=x-pad.x[id];dy=y-pad.y[id];}
+  pad.known|=1<<id;pad.x[id]=x;pad.y[id]=y;
+ }else if(type==2){
+  int weight=packet[0]&16?5:1;
+  for(int n=0;n<6;n+=3){
+   int id=(packet[n]>>5)-1,x=weight*(signed char)packet[n+1],y=weight*(signed char)packet[n+2];
+   if(id<0||id>4)continue;
+   pad.x[id]+=x;pad.y[id]+=y;dx+=x;dy+=y;
+  }
+ }
+ if(dx||dy)padmove(dx,dy);
+}
+static void padbyte(int b){
+ if(!packetcount&&(b&8))return;
+ packettime=ticks;packet[packetcount++]=b;
+ if(packetcount==4&&!padvalid())packetcount=0;
+ if(packetcount<6)return;
+ packetcount=0;
+ padpacket();
+}
 static void mousebyte(int b){
  if(packetcount&&(uint)(ticks-packettime)>10)packetcount=0;
+ if(pad.width){padbyte(b);return;}
  if(!packetcount&&!(b&8))return;
  packettime=ticks;packet[packetcount++]=b;
  if(packetcount!=(mousewheel?4:3))return;
@@ -139,7 +251,7 @@ void inputinit(void)
 static uchar keys[128];
 static uint kr, kw;
 int rawkeys;
-static int shift,ctrl,extended;
+static int shift,ctrl,caps,extended;
 static uchar wmheld[128],extheld[128];
 static int wmkey(int c,int shifted){
 	int n=-1;
@@ -236,9 +348,12 @@ void keybyte(int k)
 		if(code&&!wmheld[k]){wmheld[k]=1;keypush(code);}
 		return;
 	}
-	if(ctrl&&normal[k]>='a'&&normal[k]<='z'){keypush(normal[k]-'a'+1);return;}
+	if(k==0x3a){caps^=1;wmheld[k]=1;return;}
+	if(ctrl&&normal[k]==' '){keypush(0);return;}
+	int letter=normal[k]>='a'&&normal[k]<='z';
+	if(ctrl&&letter){keypush(normal[k]-'a'+1);return;}
 	if (normal[k] && kw - kr < 128)
-		keypush((shift ? shifted : normal)[k]);
+		keypush((!shift != !(caps && letter) ? shifted : normal)[k]);
 }
 
 void keyirq(void){

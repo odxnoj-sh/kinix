@@ -1,5 +1,6 @@
 import json,os,select,socket,struct,subprocess,time,zlib
 from pathlib import Path
+from guest import VERSION
 from wmtest import Driver,graphical
 class AMD64Guest:
     machine=[]
@@ -34,7 +35,7 @@ class AMD64Guest:
         text=out[:-2].replace(b'\r',b'').decode('utf-8','surrogateescape')
         if self.first_prompt:
             self.first_prompt=False
-            if b'XII 0.2.1' not in out:
+            if VERSION.strip() not in out:
                 raise AssertionError(f'boot greeting missing: {text!r}')
             return ''
         return text

@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 """Play WAV files in the guest and check what QEMU's sound card receives."""
-from concurrent.futures import ThreadPoolExecutor
 import array,http.server,math,os,select,shutil,socket,struct,subprocess,tempfile,threading,time
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parent.parent
-SYSTEMS={'i686':('qemu-system-i386','dist/xii.iso','64M'),'x86_64':('qemu-system-x86_64','dist/xii-amd64-dev.iso','256M')}
 
 def wav(rate,channels,bits,seconds,tones):
     frames=bytearray()
@@ -46,19 +44,18 @@ def sounds(path,rate):
         last=i
     return [(left[a:b],right[a:b]) for a,b in parts+[(start,last)]]
 
-def check(name,port,accel):
-    qemu,iso,memory=SYSTEMS[name]
+def check(port,accel):
     with tempfile.TemporaryDirectory() as temp:
         record=Path(temp)/'out.wav'
-        vm=subprocess.Popen([qemu,'-accel',accel,'-cpu','max','-m',memory,'-display','none','-monitor','none','-serial','stdio','-no-reboot',
-            '-cdrom',str(ROOT/iso),'-boot','d','-nic','user,model=e1000','-audiodev',f'wav,id=a,path={record},out.frequency=48000',
+        vm=subprocess.Popen(['qemu-system-x86_64','-accel',accel,'-cpu','max','-m','256M','-display','none','-monitor','none','-serial','stdio','-no-reboot',
+            '-cdrom',str(ROOT/'dist/xii-amd64-dev.iso'),'-boot','d','-nic','user,model=e1000','-audiodev',f'wav,id=a,path={record},out.frequency=48000',
             '-device','intel-hda','-device','hda-output,audiodev=a'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
         def prompt(timeout=60):
             out=b'';limit=time.monotonic()+timeout
             while not out.endswith(b'# '):
-                if not select.select([vm.stdout],[],[],max(0,limit-time.monotonic()))[0]:raise RuntimeError(f'{name}: timeout {out[-300:]}')
+                if not select.select([vm.stdout],[],[],max(0,limit-time.monotonic()))[0]:raise RuntimeError(f'timeout {out[-300:]}')
                 data=os.read(vm.stdout.fileno(),4096)
-                if not data:raise RuntimeError(f'{name}: stopped {out[-300:]}')
+                if not data:raise RuntimeError(f'stopped {out[-300:]}')
                 out+=data
             return out.replace(b'\r',b'').decode('utf-8','replace')
         def cmd(line):
@@ -72,13 +69,12 @@ def check(name,port,accel):
             assert out.count('\n')==1 and 1.4<spent<2.6,(out,spent)
             time.sleep(.8);cmd('play -v 50 /tmp/phone.wav');time.sleep(.8);cmd('cat /tmp/studio.wav | play -');time.sleep(.8)
             assert 'not a sound file' in cmd('play /etc/passwd') and 'no sound data' in cmd('play /tmp/bad.wav')
-            if name=='x86_64':
-                for file in CODED:out=cmd(f'play /tmp/{file}');assert out.count('\n')==1,out;time.sleep(.8)
+            for file in CODED:out=cmd(f'play /tmp/{file}');assert out.count('\n')==1,out;time.sleep(.8)
             cmd('echo "sleep 1; play /tmp/cd.wav" >/tmp/late');out=cmd('sleep 2 >/dev/audio | sh /tmp/late');assert 'busy' in out,out
         finally:
             vm.terminate();vm.wait()
         parts=sounds(record,48000)
-        assert len(parts)==3+(len(CODED) if name=='x86_64' else 0),[len(a) for a,b in parts]
+        assert len(parts)==3+len(CODED),[len(a) for a,b in parts]
         for (left,right),file in zip(parts[3:],CODED):
             assert abs(tone(left,48000)-600)<2 and abs(tone(right,48000)-300)<2,file
             assert abs(len(left)/48000-1)<.06 and abs(max(left)/32768-.5)<.06,(file,len(left),max(left))
@@ -87,23 +83,22 @@ def check(name,port,accel):
             assert abs(got[0]-want[0])<2 and abs(got[1]-want[1])<2,(got,want)
             assert abs(len(left)/48000-seconds)<.02,len(left)/48000
             assert abs(max(left)/32768-peak)<.03,max(left)
-    print(name,'audio PASS')
+    print('audio PASS')
 
-def record(name,accel):
-    qemu,iso,memory=SYSTEMS[name]
+def record(accel):
     with tempfile.TemporaryDirectory() as temp:
         host=socket.create_server(('127.0.0.1',0))
         (Path(temp)/'in.raw').write_bytes(wav(48000,2,16,40,(700,350))[44:])
-        vm=subprocess.Popen([qemu,'-accel',accel,'-cpu','max','-m',memory,'-display','none','-monitor','none','-serial','stdio','-no-reboot',
-            '-cdrom',str(ROOT/iso),'-boot','d','-nic','user,model=e1000','-audiodev','sdl,id=a,in.frequency=48000',
+        vm=subprocess.Popen(['qemu-system-x86_64','-accel',accel,'-cpu','max','-m','256M','-display','none','-monitor','none','-serial','stdio','-no-reboot',
+            '-cdrom',str(ROOT/'dist/xii-amd64-dev.iso'),'-boot','d','-nic','user,model=e1000','-audiodev','sdl,id=a,in.frequency=48000',
             '-device','intel-hda','-device','hda-duplex,audiodev=a'],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
             env=dict(os.environ,SDL_VIDEODRIVER='dummy',SDL_AUDIODRIVER='disk',SDL_DISKAUDIOFILE='/dev/null',SDL_DISKAUDIOFILEIN=f'{temp}/in.raw'))
         def until(end,limit=60):
             out=b'';stop=time.monotonic()+limit
             while not out.endswith(end):
-                if not select.select([vm.stdout],[],[],max(0,stop-time.monotonic()))[0]:raise RuntimeError(f'{name}: timeout {out[-300:]}')
+                if not select.select([vm.stdout],[],[],max(0,stop-time.monotonic()))[0]:raise RuntimeError(f'timeout {out[-300:]}')
                 data=os.read(vm.stdout.fileno(),4096)
-                if not data:raise RuntimeError(f'{name}: stopped {out[-300:]}')
+                if not data:raise RuntimeError(f'stopped {out[-300:]}')
                 out+=data
             return out
         try:
@@ -122,14 +117,13 @@ def record(name,accel):
         assert len(left)==96000 and abs(max(left)/32768-.5)<.03,(len(left),max(left))
         breaks=[i for i in range(2,len(left)) if abs(left[i]-2*left[i-1]+left[i-2])>400]
         assert not breaks,breaks[:10]
-    print(name,'recording PASS')
+    print('recording PASS')
 
 def main():
     accel=os.environ.get('MX_ACCEL','kvm' if os.access('/dev/kvm',os.W_OK) else 'tcg')
     server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Server)
     threading.Thread(target=server.serve_forever,daemon=True).start()
-    with ThreadPoolExecutor() as pool:
-        for job in [pool.submit(check,name,server.server_port,accel) for name in SYSTEMS]:job.result()
-        if 'sdl' not in subprocess.run(['qemu-system-x86_64','-audiodev','help'],capture_output=True,text=True).stdout:print('QEMU has no SDL audio: recording not tested');return
-        for job in [pool.submit(record,name,accel) for name in SYSTEMS]:job.result()
+    check(server.server_port,accel)
+    if 'sdl' not in subprocess.run(['qemu-system-x86_64','-audiodev','help'],capture_output=True,text=True).stdout:print('QEMU has no SDL audio: recording not tested');return
+    record(accel)
 if __name__=='__main__':main()

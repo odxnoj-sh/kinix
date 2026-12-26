@@ -25,7 +25,7 @@ class Driver:
         self.vm.qmp('human-monitor-command', {'command-line': 'sendkey ' + code + ' 10'}); time.sleep(.05)
     def key(self, c):
         code = {' ': 'spc', '\n': 'ret', '/': 'slash', '>': 'shift-dot', '-': 'minus',
-                ';': 'semicolon', '.': 'dot', '_': 'shift-minus'}.get(c, c)
+                ';': 'semicolon', '.': 'dot', '_': 'shift-minus', '$': 'shift-4', '&': 'shift-7', '|': 'shift-backslash'}.get(c, 'shift-' + c.lower() if c.isupper() else c)
         self.sendkey(code)
     def type(self, s):
         for c in s: self.key(c)
@@ -92,7 +92,7 @@ class Driver:
             + chunk(b'IDAT', zlib.compress(rows)) + chunk(b'IEND', b''))
 
 def title(d, x, y, active):
-    return all(abs(got - (0 if active else 170)) < 4 for got in d.pixel(x, y))
+    return all(abs(got - want) < 4 for got, want in zip(d.pixel(x, y), (128, 0, 0) if active else (170, 170, 170)))
 
 def geometry(d, want):
     d.moveto(639, 479)

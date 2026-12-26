@@ -111,7 +111,7 @@ static void menu_test(void){
  openmenu();assert(menucount==7&&!strcmp(menu[0].text,"New")&&!strcmp(menu[6].text,"Lives"));closemenu();
  choosemenu(600,20,2,OP_HIDE);assert(state==S_PICK&&focus==1);
  click(50,50,2);assert(windows[0].hidden&&!windows[1].hidden&&focus==1&&state==S_IDLE);
- openmenu();assert(menucount==8&&!strcmp(menu[7].text,"sh 1"));closemenu();
+ openmenu();assert(menucount==8&&!strcmp(menu[7].text,"sh I"));closemenu();
  choosemenu(600,20,2,7);assert(!windows[0].hidden&&focus==0);
  choosemenu(600,20,2,OP_DELETE);
  at(350,250,2);at(600,20,2);at(600,20,0);assert(windows[1].pid&&state==S_IDLE);
@@ -328,6 +328,11 @@ static void config_test(void){
  assert(q->x+q->w<=W&&q->y+q->h<=H&&q->sizepending&&line(q,0)[0].cp=='k');
  file(1,"font = gallant\nscale = 1\n");screen=(struct fbinfo){800,600,800,600};
  reload(1);assert(!notice&&W==800&&CH==22&&line(q,0)[3].cp=='t');
+ assert(palette.rgb[ACTIVE][0]==120&&palette.rgb[FACE][0]==184&&palette.rgb[DARK][0]==92);
+ file(2,"color.active = #010203\nwallpaper = teal\n");reload(1);assert(palette.rgb[ACTIVE][0]==1&&palette.rgb[FACE][1]==176);
+ file(2,"color.frame = #AAAAAA\nwallpaper = teal\n");reload(1);assert(palette.rgb[ACTIVE][1]==88&&palette.rgb[FACE][1]==170);
+ file(1,"wallpaper = weave\n");file(2,"");reload(1);assert(palette.rgb[ACTIVE][0]==128&&palette.rgb[FACE][1]==170&&palette.rgb[LIGHT][0]==255);
+ file(1,"font = gallant\nscale = 1\n");file(2,"wallpaper = wine\n");reload(1);
  file(2,"wallpaper = navy\nnonsense = 1\n");reload(1);
  assert(eq(notice,"/home/.wmrc:2: invalid setting")&&eq(wallnames[conf.wallpaper],"weave")==0&&CH==22);
  file(2,"resolution = 320x200\nscale = 2\n");reload(1);assert(notice&&W==800&&H==600&&running);
@@ -433,7 +438,7 @@ if __name__=='__main__':
                 .replace('@GALLANT@',','.join(map(str,gallant))))
         src=tmp/'wm.c';src.write_text(code)
         exe=tmp/'wmtest'
-        subprocess.run(['gcc','-O2','-fsanitize=address,undefined','-DXII_AMD64','-I'+str(ROOT/'tests/host'),'-fno-builtin','-ffunction-sections','-fdata-sections',
+        subprocess.run(['gcc','-O2','-fsanitize=address,undefined','-I'+str(ROOT/'tests/host'),'-fno-builtin','-ffunction-sections','-fdata-sections',
                         '-Wno-pointer-to-int-cast','-Wno-int-to-pointer-cast','-I'+str(ROOT),str(src),str(ROOT/'user/rt.c'),
                         '-Wl,--gc-sections','-o',str(exe)],check=True)
         subprocess.run([str(exe)],check=True)

@@ -1,3 +1,3 @@
-mkdir directory ...
-Create each named directory. Parent directories must already exist.
-No option processing; returns 1 if an operand is missing or fails.
+mkdir [-p] [-m mode] name ...
+Create directories. -p also creates missing parents and accepts directories
+that exist. -m sets the mode, octal or symbolic.

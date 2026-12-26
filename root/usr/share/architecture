@@ -1,7 +1,3 @@
-XII 0.2.1 / ABI 84
-
-x86_64
-
 GRUB loads the 64-bit kernel from BIOS or UEFI, from the CD or from a GPT
 disk written by setup-xii. Kernel text is read-only and data is not
 executable. Each process has its own address space, a stack that grows on
@@ -19,40 +15,12 @@ Picolibc; it links static ELF64 programs. The console draws colours on the
 framebuffer and on a serial line at once.
 
 Wired gigabit and Intel wireless cards use the OpenBSD drivers em, re and
-iwm, unmodified, on a small compatibility layer in port/bsd. Up to four cards
+iwm on a small compatibility layer in port/bsd. Up to four cards
 are used, one at a time: the first with a link, wired before wireless. init
 runs /etc/rc, which turns the radio on and asks for an address.
 
 /bin/sh is oksh. Networking, audio, the window manager, the browser and cpkg
-are built from the same sources as the i686 system.
+are programs like any other.
 
-i686
-
-BIOS CD or MBR disk boot loads the i686 protected-mode kernel. E820
-physical memory discovery, 4 KiB pages, supervisor-only kernel mappings
-and private ring-3 address spaces isolate native ELF32 processes.
-The scheduler is preemptive, with bounded priorities and CPU accounting.
-FPU state follows each process; fork, exec, wait, signals, sessions and
-process groups operate through the native syscall ABI.
-
-The RAM root is embedded with the boot image. A marked MINIX V3 primary
-IDE root can replace it with persistent storage; unmarked MINIX disks
-mount read-only at /xii. Legacy dual-bank /home snapshots remain
-available. Each change to the root goes through a redo journal in the 136
-sectors before the partition (LBA at MBR offset 440), so a power cut
-leaves the old or the new state; a pending journal is replayed at boot.
-Changes too large for it, and disks without one, use the dirty byte at
-MBR offset 439 instead: a disk left dirty mounts read-only at /xii.
-/dev, /kern and /proc expose synthetic device and inspection
-interfaces. The VFS includes hard links, symlinks, FIFO, PTY, credentials,
-timestamps, pathname confinement and descriptor-based operations.
-
-RTL8139 or Intel e1000 Ethernet and lwIP 2.2.1 supply IPv4, ARP, ICMP, UDP, TCP, DHCP
-and DNS. Native sockets also support loopback. The HTTPS client uses
-BearSSL TLS 1.2 with the Mozilla root certificates, UTC and RDRAND entropy.
-KCC provides a C compiler, preprocessor, linker and archive writer.
-Its MXO3 objects and MXL1 archives are custom formats.
-
-The system is single CPU, BIOS-based and uses fixed resource limits.
-See /kern/limits, /kern/memory, /kern/syscalls and /usr/share/abi for
-runtime details. See man net, man httpsget, man trace and man wm.
+See man calls for the system calls, /kern/limits, /kern/memory and /kern/syscalls
+for numbers, and man net, man httpsget, man trace and man wm.

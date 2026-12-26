@@ -37,8 +37,8 @@ long sys(int op,syscall_arg a,syscall_arg b,syscall_arg c){
  case OPEN:return mockopen((char*)a);
  case READ:return mockread(a,(char*)b,c);
  case CLOSE:assert(a==8||a==9);return 0;
- case STAT:assert(!strcmp((char*)a,"/etc/rc"));return -2;
- case WRITE:assert(a==1&&strstr((char*)b,"XII 0.2.1"));banners++;return c;
+ case STAT:assert(!strcmp((char*)a,"/etc/rc")||!strcmp((char*)a,"/upgrade"));return -2;
+ case WRITE:assert(a==1&&strstr((char*)b,VERSION));banners++;return c;
  case TTYGET: assert(!a);memcpy((void*)b,&original,sizeof original);return 0;
  case GETPID:return 1;
  case HOSTNAME:assert(!memcmp((char*)a,"box",3)&&b==3&&c==1);return 0;
@@ -79,4 +79,4 @@ int main(int ac,char **av){(void)ac;(void)av;original.lflag=7;original.cc[0]=3;
 '''
 with tempfile.TemporaryDirectory() as t:
  p=Path(t)/'init.c';p.write_text(HARNESS.replace('@INIT@',(ROOT/'user/init.c').read_text().replace('#include "u.h"','')))
- e=p.with_suffix('');subprocess.run(['cc','-DXII_AMD64','-I'+str(ROOT/'tests/host'),'-fno-builtin','-Wno-int-to-pointer-cast','-I',str(ROOT),'-I',str(ROOT/'user'),str(p),str(ROOT/'user/rt.c'),'-o',str(e)],check=True);subprocess.run([str(e)],check=True)
+ e=p.with_suffix('');subprocess.run(['cc','-DVERSION="XII"','-I'+str(ROOT/'tests/host'),'-fno-builtin','-Wno-int-to-pointer-cast','-I',str(ROOT),'-I',str(ROOT/'user'),str(p),str(ROOT/'user/rt.c'),'-o',str(e)],check=True);subprocess.run([str(e)],check=True)

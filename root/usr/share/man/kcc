@@ -1,97 +1,21 @@
 kcc source.c [-o output]
 kcc -c [-I dir] [-Dname=value] [-Uname] source.c -o file.o
 kcc -E [-I dir] [-Dname=value] [-Uname] source.c [-o output]
-kcc --link file.o library.mxa ... [-o output]
-kcc --archive file.o ... -o library.mxa
+kcc --link file.o lib.a ... [-o output]
+kcc --archive file.o ... -o lib.a
 kcc --version
 
-KCC 0.1 is a bounded native C subset compiler, preprocessor,
-static linker and archive writer for XII i386. No external cpp,
-assembler, linker, libc or libgcc is used by generated programs. The
-compiler itself uses XII's existing native runtime. Output files are
-not overwritten. Default executable output is a.out. -E writes to stdout
-or a new file. -c emits MXO3; --link emits ELF32 with RX text and RW data.
+The C compiler: TinyCC, with the Picolibc C library. It compiles, assembles
+and links by itself. Without -o the program is called a.out. An output file
+that exists already is not overwritten.
 
-LANGUAGE
-ILP32, signed plain char, signed/unsigned char, short, int, long, long
-long (64 bits), _Bool, void, enum, float (binary32), double (binary64),
-const, volatile, restrict, pointers, function pointers, multidimensional
-arrays, typedef, struct, union, nested and local tags, bit-fields,
-flexible array members, integer and floating conversions, sizeof,
-_Alignof, _Static_assert and __builtin_offsetof. Floating operations use
-x87; literals are converted with bounded integer/rational arithmetic.
-Integer 64-bit division and other wide operations use embedded helpers.
-Alignment of 64-bit scalars is four bytes, as in the tested GCC i386 layout.
+It takes C99 and most of C11, and inline assembly in the GCC style. There is
+no optimizer, so programs are larger and slower than from GCC, but they
+compile in an instant. Other options are passed on to TinyCC.
 
-Scalar, nested aggregate and designated initializers, with optional inner braces,
-inferred array lengths, local compound literals, static storage,
-extern incomplete arrays, tentative definitions of known size, constant
-expressions and address initializers with addends are supported.
-Control flow includes comma, conditional, short circuit, loops, switch,
-goto, return, assignments, increment/decrement and casts. static inline
-is accepted, without an inlining optimizer. auto/register use stack slots.
+Programs are static ELF64 files. Objects and archives are ordinary ELF .o and
+.a files. Headers are in /usr/include, the library is /usr/lib/libc.a.
+__XII__ and __KCC__ are defined. See man calls for the system calls.
 
-PREPROCESSOR
-Object/function/variadic macros, recursion protection, stringification,
-token paste, nested macro expansion, #include, #define, #undef, #if,
-#ifdef, #ifndef, #elif, #else, #endif, #error, #line, #pragma once,
-64-bit conditional arithmetic, trigraphs, line splicing, comments,
-__FILE__, __LINE__, __XII__, __KCC__, -I, -D, -U and -E.
-Quoted includes search the physical including directory first, then -I,
-then /usr/include. Angle includes search -I then /usr/include.
-Standard headers are not supplied. Expanded compiler diagnostics refer
-to expanded source. This is not full ISO preprocessing conformance.
-
-FUNCTIONS AND LINKER
-Direct/indirect calls, prototypes, declarations inside blocks, () as an
-unspecified parameter list in declarations, recursion, struct/union-by-value
-parameters and return values, scalar variadic arguments with integer
-and float-to-double default promotions, code/data relocations, internal
-linkage, symbol fingerprints, selective static archive extraction and
-cross-archive dependency resolution. MXL1 archives contain MXO3 members.
-Rebuild all older MXO objects; MXO3 is private, not ELF ET_REL or Unix ar.
-KCC evaluates arguments left to right and places them at increasing
-stack addresses in four-byte aligned slots. Aggregate returns use a
-hidden caller-owned result pointer. Float/double and wide integer
-results use raw register bits (EAX or EDX:EAX), not the full GCC i386
-calling ABI. Variadic aggregate extras are not supported. A scalar-only
-va_list demonstration (not a standard header):
-  typedef char *va_list;
-  #define slot(T) ((sizeof(T)+3)&~3)
-  #define va_start(ap,last) ((ap)=(char*)&(last)+slot(last))
-  #define va_arg(ap,T) (*(T*)((ap+=slot(T))-slot(T)))
-  #define va_end(ap) ((ap)=0)
-Only request the promoted types actually passed. Fingerprints are not
-formal type proofs. Named aggregate pointers use tag-based identity.
-main supports int main(void), main(int,char**) or main(int,char**,char**).
-Built-in puts(string literal) and putchar(int) remain available; standard
-libc and standard headers are a separate project stage.
-
-LIMITS
-256 KiB source, 2 MiB object/executable/archive, 1 MiB global data,
-2048 functions, 2048 global/static symbols, 256 local variables, 2048 types,
-4096 members, 16 arguments, 16 KiB automatic storage per function, 32768
-relocations. Archives: 256 members, 32 inputs. Preprocessing: 1024 macros, 32 parameters, 16 include levels
-and bounded heap usage.
-Not full ISO C: long double, VLAs, complex types, some declarators,
-initializers, typedef shadowing and preprocessor features remain absent.
-No standard libc or standard ABI is claimed.
-
-KCC compiles its own source to identical objects and an identical executable,
-but only when built with 4 MiB data and object limits: the installed
-compiler is over its own 1 MiB global data limit.
-
-TESTS
-  python3 tests/kccfulltest.py [--sanitize]
-  python3 tests/editorcompilertest.py
-  python3 tests/kccselftest.py  (QEMU)
-  python3 tests/mxlibctest.py [--sanitize]
-  python3 tests/test.py  (built ISO and QEMU required)
-Host tests compile actual KCC and interpret emitted machine code with a
-bounded interpreter, including a modeled x87. GCC is used as a host test
-oracle, not as part of KCC. This is not a hardware or guest-runtime test.
-
-LIBC SDK (experimental)
-    kcc -c source.c -o source.o
-    kcc --link source.o /usr/lib/crt0.o /usr/lib/libc.mxa -o program
-    Standard headers are in /usr/include after explicit SDK staging.
+    kcc hello.c -o hello
+    ./hello

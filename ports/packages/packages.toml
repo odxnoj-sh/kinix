@@ -2283,3 +2283,19 @@ sed -i 's/if ((getuid() == 0) || (geteuid() == 0))/if (0)/' src/curses/ux_init.c
 make CC="$CC" AR=ar RANLIB=ranlib CURSES=ncursesw CURSES_CFLAGS= SOUND_TYPE=none CFLAGS="$CFLAGS $CPPFLAGS" CURSES_LDFLAGS="$LDFLAGS -lncursesw" frotz
 cp frotz "$OUT/frotz"
 '''
+
+[source.upgrade-xii]
+path = "ports/upgrade"
+version = "0.3.0"
+license = "MITNC-1.0"
+notice = ["$PORTS/../../LICENSE"]
+needs = ["zlib"]
+
+[package.upgrade-xii]
+source = "upgrade-xii"
+about = "Upgrade an installed XII and keep its files"
+test = ["upgrade-xii", "live system"]
+compile = ["upgrade-xii.c"]
+uses = ["build/amd64/system.gz"]
+flags = ["-Wa,-I$PORTS/../../build/amd64"]
+libs = ["-lz"]

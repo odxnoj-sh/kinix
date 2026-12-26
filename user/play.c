@@ -5,20 +5,14 @@ static uchar inbuf[4096] __attribute__((aligned(2)));
 static short outbuf[4096];
 static int in, at, have, queued, out = -1;
 static uint left;
-#ifdef XII_AMD64
 const char *decode_open(const void *, int, int, uint *, uint *);
 int decode_read(short *, int);
 static int decoding;
-#endif
 
 static int byte(void)
 {
 	if (at == have) {
-#ifdef XII_AMD64
 		have = decoding ? decode_read((short *)inbuf, sizeof(inbuf)) : read(in, inbuf, sizeof(inbuf));
-#else
-		have = read(in, inbuf, sizeof(inbuf));
-#endif
 		at = 0;
 		if (have <= 0)
 			return have = 0, -1;
@@ -108,7 +102,6 @@ static const char *play(int volume)
 {
 	uint channels, rate, bits, x;
 	const char *why;
-#ifdef XII_AMD64
 	decoding = 0;
 	int c = byte();
 	at = 0;
@@ -120,7 +113,6 @@ static const char *play(int volume)
 		bits = 16;
 		decoding = 1;
 	} else
-#endif
 	if ((why = header(&left, &channels, &rate, &bits)))
 		return why;
 	int a[2] = { 0, 0 }, b[2];

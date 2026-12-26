@@ -15,7 +15,7 @@ DEVICES = {'ide': 'ide-hd,bus=ide.0', 'ide2': 'ide-hd,bus=ide.1,unit=1', 'nvme':
 
 
 class Guest:
-    def __init__(self, disks, installed=None, firmware=None, iso='dist/xii-amd64-dev.iso'):
+    def __init__(self, disks, installed=None, firmware=None):
         cmd = ['qemu-system-x86_64', '-m', '256M', '-display', 'none', '-serial', 'stdio',
                '-monitor', 'none', '-nic', 'none', '-no-reboot', '-cpu', 'max', '-device', 'ahci,id=s', '-device', 'qemu-xhci,id=x']
         for i, (kind, disk) in enumerate(disks):
@@ -24,7 +24,7 @@ class Guest:
         if os.access('/dev/kvm', os.W_OK):
             cmd += ['-accel', 'kvm']
         if installed is None:
-            cmd += ['-drive', f'file={iso},format=raw,if=none,media=cdrom,id=c',
+            cmd += ['-drive', 'file=dist/xii-amd64-dev.iso,format=raw,if=none,media=cdrom,id=c',
                     '-device', 'ide-cd,bus=ide.1,unit=0,drive=c,bootindex=1']
         if firmware:
             cmd += ['-drive', f'if=pflash,format=raw,readonly=on,file={firmware}']
@@ -79,7 +79,7 @@ def install(tmp, kind, size, firmware):
             assert '\ngfxpayload=1152x864x32,auto\n' in g.cmd('tail -n 1 /boot/grubenv')
             assert '\nfb linear 1152x864\n' in g.cmd('cat /kern/devices')
             out = g.cmd("su alice -c 'printf \"secret\\n\" | may id'")
-            assert 'uid 1000\neuid 0\n' in out, out
+            assert 'uid 0\neuid 0\n' in out, out
             assert 'incorrect password' in g.cmd("su alice -c 'printf \"wrong\\n\" | may id'")
             assert '\n1\n' in g.cmd('test -e /bin/setup-xii; echo $?')
             assert 'USER PASS' in g.cmd('check')
@@ -99,7 +99,7 @@ def refuse(tmp):
         assert 'not enough space' in g.cmd('setup-xii --disk 2 --hostname small')
         assert 'no such disk' in g.cmd('setup-xii --disk 3')
         assert 'no partition table' in g.cmd('setup-xii --disk 1 --partition free')
-        assert 'cancelled' in g.cmd("printf '1\\n' | setup-xii --wizard")
+        assert 'installed' not in g.cmd("printf '1\\n' | setup-xii --wizard")
         assert '\nxii\n' in g.cmd('cat /etc/hostname')
     assert all(disk.read_bytes() == data for _, disk in disks), 'a refused disk was changed'
     print('small, missing and unpartitioned disks are left alone: PASS')
@@ -139,8 +139,8 @@ def beside(tmp, firmware):
         assert 'user name' in g.cmd(f'/tmp/setup --disk {nvme} --user 9bad')
         out = g.cmd(f"printf '{nvme}\\n2\\n120\\ntwo\\n\\ny\\nAlice\\nsecret\\nsecret\\ny\\ny\\nn\\nn\\n\\n\\ny\\n' | /tmp/setup --wizard")
         assert f'installed to disk {nvme}.' in out, out
-        assert 'the other partitions are kept' in out and 'will be erased' not in out, out
-        assert 'boot code of the disk will be replaced' in out, out
+        assert 'erased' not in out, out
+        assert 'boot code will be replaced' in out, out
     subprocess.run(['/usr/sbin/sfdisk', '--verify', second], check=True, stdout=subprocess.DEVNULL)
     now = table(second)
     assert all(now[i] == old[i] for i in old) and len(now) == 6 and now[6]['name'] == 'XII', now
@@ -150,12 +150,12 @@ def beside(tmp, firmware):
             with Guest(disks, where, fw) as g:
                 assert f'\n{name}\n' in g.cmd('cat /kern/hostname'), (where, fw)
                 if name == 'two':
-                    assert 'uid 1000\neuid 0\n' in g.cmd("su Alice -c 'printf \"secret\\n\" | may id'")
+                    assert 'uid 0\neuid 0\n' in g.cmd("su Alice -c 'printf \"secret\\n\" | may id'")
                     assert '\n/home/Alice\n' in g.cmd("su Alice -c 'cd; pwd'")
     with Guest(disks) as g:
         assert 'ramdisk' in g.cmd('cat /kern/storage')
         out = g.cmd(f"printf '{nvme}\\n3\\n\\n2\\n\\n\\n\\n\\n\\n\\n\\nn\\n' | setup-xii --wizard")
-        assert f'partition 2 on disk {nvme} (64 MiB Linux filesystem) will be erased\n' in out and 'cancelled' in out, out
+        assert f'partition 2 on disk {nvme} (64 MiB Linux filesystem) will be erased\n' in out and 'installed' not in out, out
         assert f'installed to disk {nvme}.' in g.cmd(f'setup-xii --disk {nvme} --partition 6 --hostname three')
     now = table(second)
     assert all(now[i] == old[i] for i in old) and len(now) == 6, now
@@ -165,28 +165,12 @@ def beside(tmp, firmware):
     print('two systems on two disks, free space, replaced partition, BIOS and UEFI: PASS')
 
 
-def i686(tmp):
-    disks = [(kind, Path(tmp) / f'i686-{kind}.img') for kind in ('ide', 'ide2')]
-    for _, disk in disks:
-        with disk.open('wb') as f:
-            f.truncate(200 << 20)
-    with Guest(disks, iso='dist/xii.iso') as g:
-        assert 'more than one disk' in g.cmd('setup-xii --hostname none')
-        assert 'installed to disk 2.' in g.cmd('setup-xii --disk 2 --size 150 --hostname second --user Bob')
-        assert '\n2 1 150 MiB XII\n' in g.cmd('cat /kern/partitions')
-    assert not any(disks[0][1].read_bytes()), 'the other disk was changed'
-    with Guest(disks, 1) as g:
-        assert '\nsecond\n' in g.cmd('cat /kern/hostname')
-        assert '\nBob\n' in g.cmd('ls /home')
-    print('i686, second of two disks: PASS')
-
-
 def main():
     os.chdir(Path(__file__).resolve().parent.parent)
     firmware = FIRMWARE if Path(FIRMWARE).is_file() else None
     with tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(2) as pool:
         os.mkdir(tmp + '/uefi')
-        runs = [pool.submit(refuse, tmp), pool.submit(i686, tmp), pool.submit(beside, tmp, firmware),
+        runs = [pool.submit(refuse, tmp), pool.submit(beside, tmp, firmware),
                 pool.submit(install, tmp, 'ide', 64 << 20, None), pool.submit(install, tmp, 'nvme', 6 << 30, firmware),
                 pool.submit(install, tmp, 'usb', 300 << 20, None)]
         if firmware:

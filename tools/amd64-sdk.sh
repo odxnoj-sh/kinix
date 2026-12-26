@@ -7,7 +7,7 @@ headers=$($cc -print-file-name=include)
 mkdir -p "$out/sdk"
 rm -rf "$out/libc"
 mkdir "$out/libc"
-for file in user/amd64/crt.S user/amd64/runtime.c "$@"; do
+for file in libc/src/crt.S libc/src/runtime.c "$@"; do
     "$cc" -m64 -Os -ftls-model=local-exec -ffreestanding -fno-pie -fno-stack-protector -ffunction-sections -fdata-sections \
         -ffile-prefix-map="$PWD"=. -nostdinc -isystem "$out/sysroot/include" -isystem "$headers" \
         -c "$file" -o "$out/libc/$(basename "${file%.*}").o"

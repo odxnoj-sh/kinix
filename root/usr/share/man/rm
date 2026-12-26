@@ -1,4 +1,3 @@
-rm [-rf] [--] path ...
--r or -R removes directory trees; -f ignores missing operands.
-Uses bounded path storage. Root and final . or .. are rejected.
-Errors are reported; partial deletion is possible on failure.
+rm [-f] [-iRr] file ...
+Remove files, and directories with -r or -R. -f ignores missing files and does
+not ask, -i asks before each file. There is no way back.

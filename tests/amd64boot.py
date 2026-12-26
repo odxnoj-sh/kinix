@@ -11,6 +11,8 @@ import subprocess
 import time
 import unicodedata
 
+from guest import VERSION
+
 def displayed(directory):
     with socket.socket(socket.AF_UNIX) as sock:
         sock.connect(str(directory/'qmp'))
@@ -87,7 +89,7 @@ def boot(memory, cpu="qemu64", firmware=None, hardware=None, installed=None, dis
                         break
                     output += chunk.replace(b"\r", b"")
                     match = re.search(rb"XII amd64 PASS frame=([0-9a-f]{16}) pages=([0-9a-f]{16})\n", output)
-                    if not checking and output.endswith(b'commands.\n# '):
+                    if not checking and output.endswith(VERSION+b'# '):
                         proc.stdin.write(b'check\n'); proc.stdin.flush()
                         checking=True
                     if not sent and b'XII amd64 USER PASS\n' in output and output.endswith(b'# '):
@@ -117,7 +119,7 @@ def boot(memory, cpu="qemu64", firmware=None, hardware=None, installed=None, dis
                                          b"kcc -c full-lib.c -o full-lib.o; kcc -c full-main.c -o full-main.o; kcc --archive full-lib.o -o libfull.a; kcc --link full-main.o libfull.a -lm -o full-native; ./full-native; echo full-status=$?\n"
                                          b"echo 'int main(void){return @;}' > bad.c; kcc bad.c -o bad; echo diagnostic-status=$?\n")
                         if installed=='nvme' and reboot:
-                            lines += (b"cd /tmp; echo 'int main(void){return 42;}' > demo.c\nkcc-i686 -c demo.c -o demo.o; echo compiler-status=$?\n")
+                            lines += (b"cd /tmp; echo 'int main(void){return 42;}' > demo.c\nkcc -c demo.c -o demo.o; echo compiler-status=$?\n")
                         if not reboot: lines += (b'echo durable > /home/probe; sync\n')
                         lines += (b'echo abc | grep abc | wc -l; seq 2 | tac; basename /tmp/file\n')
                         lines += (b'cat /home/probe\nfetch\nps\nkcc --help; echo help-status=$?\nuname -m\necho native-pipe | cat\nmissing-command; echo $?\n')
@@ -172,7 +174,7 @@ def boot(memory, cpu="qemu64", firmware=None, hardware=None, installed=None, dis
                         assert b'1\n2\n1\nfile\n# ' in output, output[-1800:]
                         assert b'uname -m\nx86_64\n# ' in output
                         assert b'echo native-pipe | cat\nnative-pipe\n# ' in output
-                        assert b'XII 0.2.1 x86_64' in output
+                        assert VERSION.strip()+b' x86_64' in output
                         assert b"ELF64 libc PASS\n" in output and b"ELF64 preemption fork wait PASS\n" in output
                         assert b"ELF64 ATOP PASS\n" in output
                         assert b"ELF64 timestamps PASS\n" in output

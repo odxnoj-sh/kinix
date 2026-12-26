@@ -1,7 +1,9 @@
 #ifndef XII_PASSWORD_H
 #define XII_PASSWORD_H
 
-#define PW_ITER 2048
+#define PW_ITER 100000
+#define PW_TEXT(n) #n
+#define PW_STRING(n) PW_TEXT(n)
 
 struct pwsha { uint h[8]; unsigned long long bits; uchar buf[64]; uint used; };
 
@@ -123,7 +125,7 @@ static inline int pwmkhash(const char *pass, const char *salt, char *out, uint c
     pwdigest(pass, salt, PW_ITER, sum);
     pwhex(sum, 32, hex);
     int n = 0;
-    const char *parts[4] = { "$ksha", "2048", salt, hex };
+    const char *parts[4] = { "$ksha", PW_STRING(PW_ITER), salt, hex };
     for (int i = 0; i < 4; i++) {
         const char *p = parts[i];
         if (i) { if (n + 1 >= (int)cap) return -1; out[n++] = '$'; }
@@ -140,7 +142,7 @@ static inline int pwcheck(const char *pass, const char *stored)
     const char *p = stored + 6;
     uint iter = 0;
     while (*p >= '0' && *p <= '9') { iter = iter * 10 + (uint)(*p - '0'); p++; if (iter > 1000000u) return -1; }
-    if (*p++ != '$' || iter != PW_ITER) return -1;
+    if (*p++ != '$' || !iter) return -1;
     const char *salt = p;
     while (*p && *p != '$') p++;
     if (*p != '$') return -1;

@@ -348,9 +348,9 @@ class Station:
 
 
 class Card:
-    def __init__(self, stations, network=None, mac=bytes.fromhex("0200000926aa"), resp_v3=True):
+    def __init__(self, stations, network=None, mac=bytes.fromhex("0200000926aa"), resp_v3=True, asleep=False, forgets=False):
         self.R = Names()
-        self.mac, self.resp_v3 = mac, resp_v3
+        self.mac, self.resp_v3, self.forgets = mac, resp_v3, forgets
         self.stations = [Station(self, *s) for s in stations]
         self.network = network
         self.events, self.commands = [], []
@@ -363,7 +363,8 @@ class Card:
         self.config[8:12] = struct.pack("<I", 0x02800029)
         self.config[0x10:0x18] = struct.pack("<Q", 4)
         self.config[0x2c:0x30] = struct.pack("<HH", 0x8086, 0x0014)
-        self.config[0x34], self.config[0x3d] = 0x40, 1
+        self.config[0x34], self.config[0x3d] = 0xc8, 1
+        self.config[0xc8:0xce] = struct.pack("<HHH", 0x4001, 3, 3 if asleep else 0)
         self.config[0x40:0x44] = struct.pack("<I", 0x00020010)
         self.reset()
 
@@ -667,7 +668,9 @@ class Card:
         elif command in (4, 5):
             address, value, length = struct.unpack("<QQI", body[:20])
             address -= struct.unpack("<Q", self.config[0x10:0x18])[0] & ~15
-            if command == 5:
+            if self.config[0xcc] & 3:
+                reply = (1 << length * 8) - 1 if command == 5 else 0
+            elif command == 5:
                 reply = self.read(address & ~3) >> (address & 3) * 8 & (1 << length * 8) - 1
             else:
                 self.write(address, value & (1 << length * 8) - 1, length)
@@ -681,6 +684,14 @@ class Card:
             at = address + i
             if 0x10 <= at < 0x18:
                 self.config[at] = value & (0xff if at >= 0x12 else 0xc0 if at == 0x11 else 0) | (4 if at == 0x10 else 0)
+            elif at == 0xcc:
+                if self.config[at] & 3 and not value & 3:
+                    self.config[4:6] = bytes(2)
+                    self.config[0x10:0x18] = struct.pack("<Q", 4)
+                self.config[at] = value
+            elif at == 4 and value & 2 and self.forgets:
+                self.forgets = False
+                self.config[0x10:0x18] = struct.pack("<Q", 4)
             elif at in (4, 5, 0x3c) or at >= 0x40:
                 self.config[at] = value
 
@@ -730,4 +741,4 @@ class Card:
                 station.data(frame[12:14], frame[14:], frame[6:12], frame[:6])
 
     def arguments(self):
-        return ["-device", f"x-pci-proxy-dev,fd={self.host.fileno()}"]
+        return ["-device", "pci-bridge,id=slot,chassis_nr=1", "-device", f"x-pci-proxy-dev,bus=slot,addr=1,fd={self.host.fileno()}"]

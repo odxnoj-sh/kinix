@@ -1,4 +1,0 @@
-kill [-s signame | -num | -signame] pid ...
-kill -l [num]
-Send a signal, TERM by default. kill -9 cannot be caught. -l lists the names.
-In the shell kill also takes jobs, as in kill %1.

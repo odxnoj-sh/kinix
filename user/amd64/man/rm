@@ -1,3 +1,0 @@
-rm [-f] [-iRr] file ...
-Remove files, and directories with -r or -R. -f ignores missing files and does
-not ask, -i asks before each file. There is no way back.

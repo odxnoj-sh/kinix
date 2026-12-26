@@ -280,6 +280,52 @@ static int look(const char *name, char security[8])
 	return connected;
 }
 
+static int fail(const char *what)
+{
+	fprintf(stderr, "wifi: %s\n", what);
+	return 1;
+}
+
+static int choose(char name[33])
+{
+	struct { char name[33], security[8]; int signal; } list[KNOWN];
+	char line[128];
+	int n = 0;
+	for (int i = 0; i < 40 && (i < 16 || !n); i++) {
+		poll(0, 0, 250);
+		FILE *f = fopen(CARD, "r");
+		if (!f)
+			return -1;
+		while (fgets(line, sizeof(line), f)) {
+			char seen[8];
+			int at = 0, signal, k = 0;
+			line[strcspn(line, "\n")] = 0;
+			if (sscanf(line, "%d%% %*s %7s %*s %n", &signal, seen, &at) != 2 || !at || !line[at] || strlen(line + at) > 32)
+				continue;
+			while (k < n && strcmp(list[k].name, line + at))
+				k++;
+			if (k == KNOWN || (k < n && list[k].signal >= signal))
+				continue;
+			strcpy(list[k].name, line + at);
+			strcpy(list[k].security, seen);
+			list[k].signal = signal;
+			n += k == n;
+		}
+		fclose(f);
+	}
+	if (!n)
+		return fail("no network in range");
+	for (int i = 0; i < n; i++)
+		printf("%2d  %3d%%  %-5s  %s\n", i + 1, list[i].signal, list[i].security, list[i].name);
+	printf("network: ");
+	fflush(stdout);
+	int k = fgets(line, sizeof(line), stdin) ? atoi(line) : 0;
+	if (k < 1 || k > n)
+		return 1;
+	strcpy(name, list[k - 1].name);
+	return 0;
+}
+
 static int status(void)
 {
 	char line[128];
@@ -299,7 +345,7 @@ static int ask(char *password, size_t cap)
 	quiet = old;
 	quiet.c_lflag &= ~ECHO;
 	tcsetattr(0, TCSAFLUSH, &quiet);
-	fputs("Password: ", stdout);
+	fputs("password: ", stdout);
 	fflush(stdout);
 	char *got = fgets(password, cap, stdin);
 	tcsetattr(0, TCSAFLUSH, &old);
@@ -308,12 +354,6 @@ static int ask(char *password, size_t cap)
 		return -1;
 	password[strcspn(password, "\n")] = 0;
 	return 0;
-}
-
-static int fail(const char *what)
-{
-	fprintf(stderr, "wifi: %s\n", what);
-	return 1;
 }
 
 static int restart(const struct network *joined)
@@ -354,7 +394,7 @@ static int join(const char *name, const char *given)
 		}
 	}
 	if (!old && count == KNOWN)
-		return fail("too many saved networks; forget one first");
+		return fail("too many saved networks");
 	if (tell("clear") || enter(&wanted) || tell("on"))
 		return fail("cannot control the card");
 	for (int i = 0; i < 80 && !up; i++) {
@@ -364,7 +404,7 @@ static int join(const char *name, const char *given)
 	if (!up) {
 		tell("clear");
 		restart(0);
-		return fail(strcmp(wanted.key, "-") ? "cannot connect; check the password" : "cannot connect");
+		return fail(strcmp(wanted.key, "-") ? "wrong password or no answer" : "cannot connect");
 	}
 	if (!old)
 		old = known + count++;
@@ -394,7 +434,7 @@ int main(int argc, char **argv)
 {
 	const char *command = argc > 1 ? argv[1] : "status";
 	if (access(CARD, F_OK))
-		return fail("no supported wireless card");
+		return fail("no working wireless card, see /kern/log");
 	recall();
 	if (!strcmp(command, "status") && argc < 3)
 		return status() ? fail("cannot read the card") : 0;
@@ -404,14 +444,23 @@ int main(int argc, char **argv)
 		sleep(4);
 		return status() ? fail("cannot read the card") : 0;
 	}
+	if (!strcmp(command, "join") && argc == 2) {
+		char name[33];
+		setvbuf(stdin, 0, _IONBF, 0);
+		if (tell("on"))
+			return fail("cannot control the card");
+		return choose(name) ? 1 : join(name, 0);
+	}
 	if (!strcmp(command, "join") && (argc == 3 || argc == 4))
 		return join(argv[2], argv[3]);
 	if (!strcmp(command, "forget") && argc == 3)
 		return forget(argv[2]);
+	if (!strcmp(command, "on") && argc == 2 && !count)
+		puts("wifi: no saved network");
 	if (!strcmp(command, "on") && argc == 2)
 		return restart(0) ? fail("cannot control the card") : 0;
 	if (!strcmp(command, "off") && argc == 2)
 		return tell("off") ? fail("cannot control the card") : 0;
-	fputs("usage: wifi [scan | join NAME [PASSWORD] | forget NAME | on | off]\n", stderr);
+	fputs("usage: wifi [scan | join [NAME [PASSWORD]] | forget NAME | on | off]\n", stderr);
 	return 2;
 }

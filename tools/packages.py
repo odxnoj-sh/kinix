@@ -109,6 +109,7 @@ def package(name,entry,sources,url):
     value=stamp(entry,(WORK/'src'/(entry['source']+'.stamp')).read_text(),file_hash(SDK/'sdk/libc.a'),
         file_hash(SDK/'sdk/crt0.o'),file_hash(CC),file_hash(PORTS/'files.c'),file_hash(PREFIX/'lib/libncurses.a'),
         *[file_hash(x) for x in sorted((PORTS/'include').rglob('*'))],
+        *[file_hash(ROOT/p) for p in entry.get('uses',[])],
         *[file_hash(x) for p in entry.get('compile',[]) if p.startswith('$ROOT/') for x in sorted(ROOT.glob(p[6:]))])
     mark=WORK/'obj'/f'{name}.stamp'
     if not (fresh(mark,value) and binary.is_file()):

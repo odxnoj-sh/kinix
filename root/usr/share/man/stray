@@ -1,0 +1,59 @@
+stray [-d [-w columns]] [URL]
+Web browser for a wm terminal. Without a URL it opens the home page.
+Pages are fetched with httpsget, so HTTPS certificates are always verified.
+A redirect or a form from HTTPS to HTTP is refused.
+
+The top row has buttons and the address bar. Click it, or press Ctrl-L, e or
+g, then type an address and press Enter. The old address is selected and goes
+away with the first key; Left, Right, Home and End keep it for editing. stray
+without a URL starts there. Esc returns to the page.
+The bottom row shows the link under focus, progress or an error. Left-click
+follows links, edits fields and uses the buttons; the wheel scrolls.
+A page appears while it is still loading, then its style sheets and the
+pictures you scroll to.
+Keys: g types an address, e edits the current one, Tab and p select the next
+and previous link or field, Enter follows or edits it, b and f go back and
+forward, r reloads, h opens the home page, s saves the page to the current
+directory, Esc stops loading and q or Ctrl-Q quits. Arrows, Page Up, Page
+Down, Space, Home and End scroll.
+An address without a dot, or with spaces, is searched for. An address
+without a scheme uses https, or http for localhost and IP addresses. A path
+starting with / opens a local file.
+
+/etc/stray.conf sets the search engine and the home page. ~/.strayrc goes over
+it, so this is enough to change the engine:
+
+    echo search = brave >~/.strayrc
+
+The engines are wiby, brave, duckduckgo, marginalia, mwmbl, rightdao and
+wikipedia. They work without scripts. For another one write its
+address up to where the words go:
+
+    search = https://wiki.archlinux.org/index.php?search=
+    home = http://xii.nya.je/
+
+There is no JavaScript, on purpose. Buttons that only a script could use are
+shown as plain text. A line with [+] unfolds, one with [-] folds.
+4chan works by its plain pages: 4chan.org lists the boards, and the catalog of
+a board is drawn from the data in the page. Posting there needs a captcha
+script and does not work. On GitHub, code, issues, commits and releases can be
+read, and [load] opens a part of the page that a script would have fetched.
+
+Forms are sent with GET or POST. Enter in a one-line field sends the form; in
+a larger field it starts a new line, shown as |. Passwords are shown as stars.
+Going back to the answer of a POST form does not send it again, and reloading
+one asks first. Files cannot be uploaded.
+Cookies are kept in memory. Those with a date are also written to
+~/.straycookies, which only you can read, for at most 400 days; remove the file
+to forget them. Sheets and pictures from other sites get no cookies and set
+none, and a form on one site sent to another goes without them.
+
+Shown are headings, lists, tables, links, forms, frames as links, PNG, GIF
+(first frame) and JPEG images, and part of CSS: display, flex rows, visibility,
+clip, font-weight, text-decoration, text-align, list-style and white-space,
+@media widths with a column counted as 8 pixels, !important, and selectors of
+one or two parts made of tags, classes and ids. Table cells follow each other
+on one line. Letters outside the wm font appear as boxes. Images need wm;
+other terminals show their description.
+
+-d prints the page as text and exits; -w sets its width, 80 by default.

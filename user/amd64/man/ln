@@ -1,4 +1,0 @@
-ln [-f] [-L | -P | -s] target [name]
-ln [-f] [-L | -P | -s] target ... dir
-Make another name for a file. -s makes a symbolic link, which may point to a
-directory or to nothing. -f replaces an existing name.

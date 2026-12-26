@@ -12,12 +12,8 @@
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
-#ifdef __x86_64__
 #include <miniz.h>
 #define ENCODING "Accept-Encoding: gzip\r\n"
-#else
-#define ENCODING ""
-#endif
 
 #define CA_FILES 8
 #define CA_BYTES 1048576
@@ -162,7 +158,6 @@ static int ended(void)
     if(peer->plain)return !transport_error;
     return br_ssl_engine_current_state(&peer->client.eng)==BR_SSL_CLOSED&&br_ssl_engine_last_error(&peer->client.eng)==BR_ERR_OK;
 }
-#ifdef __x86_64__
 static tinfl_decompressor inflater;
 static unsigned char window[TINFL_LZ_DICT_SIZE];
 static int packed,window_at,head_at,head_flags,head_skip,tail_at;
@@ -196,12 +191,9 @@ static int gunzip(const char *data,int n)
     for(;n&&tail_at<8;n--,tail_at++)tail[tail_at/4]|=(unsigned)*p++<<tail_at%4*8;
     return 0;
 }
-#endif
 static int content(const char *data,int n)
 {
-#ifdef __x86_64__
     if(packed)return gunzip(data,n);
-#endif
     return emit(data,n);
 }
 static int getbyte(char *c)
@@ -262,10 +254,8 @@ static int response(char *location,size_t loccap)
             if(strcasecmp(v,"chunked")){complain("unsupported transfer coding");return -1;}chunked=1;
         }else if(!strncasecmp(line,"Connection:",11)){char *v=line+11;while(*v==' '||*v=='\t')v++;
             if(!strcasecmp(v,"close"))reusable=0;
-#ifdef __x86_64__
         }else if(!strncasecmp(line,"Content-Encoding:",17)){char *v=line+17;while(*v==' '||*v=='\t')v++;
             if(!strcasecmp(v,"gzip"))packed=1;
-#endif
         }else if(!strncasecmp(line,"Location:",9)){char *v=line+9;while(*v==' '||*v=='\t')v++;size_t z=strlen(v);
             while(z&&(v[z-1]==' '||v[z-1]=='\t'))v[--z]=0;if(z>=loccap){complain("Location too long");return -1;}memcpy(location,v,z+1);
         }
@@ -281,9 +271,7 @@ static int response(char *location,size_t loccap)
     if(!anystatus&&(status<200||status>=300)){complain("HTTP status %d",status);return -status;}
     if(status!=204&&status!=304){
         if(body(length,chunked)<0)return -1;
-#ifdef __x86_64__
         if(packed&&head_at&&(tail_at!=8||tail[0]!=sum||tail[1]!=length_out))return -1;
-#endif
         if(!chunked&&length<0)reusable=0;
     }
     persistent=reusable;
@@ -376,9 +364,7 @@ static int exchange(int plain,const char *address)
         int reused=reach(plain,address);
         if(reused<0)return -1;
         heard=transport_error=0;current_location[0]=0;
-#ifdef __x86_64__
         packed=window_at=head_at=head_flags=head_skip=tail_at=0;tail[0]=tail[1]=length_out=0;sum=MZ_CRC32_INIT;tinfl_init(&inflater);
-#endif
         int handshake=reused||plain?0:br_sslio_flush(&peer->io);
         int r=handshake?handshake:request(current_authority,current_path);
         if(!r)r=response(current_location,sizeof(current_location));

@@ -1,10 +1,6 @@
 #include "k.h"
 const char *sysnames[NCALLS] = {
-#ifdef __x86_64__
 	CALL_NAMES
-#else
-	"", "read", "write", "open", "close", "fork", "exec", "wait", "exit", "getpid", "pipe", "dup", "chdir", "getcwd", "stat", "mkdir", "unlink", "link", "readdir", "sleep", "kill", "chmod", "rmdir", "sbrk", "isatty", "ready", "rename", "jobctl", "lseek", "monoticks", "fstat", "readdirx", "dirrewind", "getppid", "waitx", "getpgid", "getsid", "setpgid", "setsid", "sigsend", "umask", "openmode", "mkdirmode", "getfl", "flock", "sigaction", "sigmask", "sigpending", "sigreturn", "alarm", "poll", "getcred", "setcred", "statx", "fstatx", "chown", "accessx", "ttyget", "ttyset", "ttygetpgrp", "ttysetpgrp", "sigactionx", "getgroups", "setgroups", "seteid", "fctl", "ftruncate", "fchmod", "ptyopen", "ttyname", "ptywin", "symlink", "readlink", "lstatx", "atop", "getprio", "setprio", "cputime", "utimens", "futimens", "chroot", "mkfifo", "hostname", "socketcall", "getentropy", "install"
-#endif
 };
 struct record {
 	uint seq, tick, pid, type, a, b, c, d;

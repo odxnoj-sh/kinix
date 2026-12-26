@@ -12,8 +12,8 @@ On a terminal, or with --wizard, an interactive wizard shows the disks and
 asks where to install, how large the system should be, the hostname, root
 password, an optional user account, whether that user may use the may
 authenticator, and how the window system starts and looks. Pressing Enter
-accepts the shown default. Nothing is written before the last question is
-answered with y.
+accepts the shown default. An empty root password locks root, an empty name
+adds no user. Nothing is written before the last question is answered with y.
 
 Where to install:
   --disk N              use disk N; needed when there is more than one
@@ -21,18 +21,17 @@ Where to install:
   --partition N         replace partition N, keep the others
   --size MIB            size of the system, otherwise as large as possible
 
-Without --partition the whole disk is erased. --partition needs x86_64 and a
-GPT disk. There the installer adds two 1 MiB boot partitions and the root; a
+Without --partition the whole disk is erased. --partition needs a GPT
+disk. There the installer adds two 1 MiB boot partitions and the root; a
 replaced XII takes its boot partitions with it. When started by BIOS it also
 replaces the boot code in the first sector, so other systems on the disk no
 longer start by themselves. With UEFI it leaves that sector alone; if another
 system keeps starting, add \EFI\BOOT\BOOTX64.EFI from the EFI partition of XII
 to the firmware's boot menu.
 
-The root can have up to 128 GiB on x86_64 and 4 GiB on i686. x86_64 starts
-the root on the disk it was booted from. i686 takes the first disk with XII.
-USB sticks and disks work like the others on x86_64: they are listed as usb and
-can be installed to and started from.
+The root can have up to 128 GiB. XII starts the root on the disk it was booted
+from. USB sticks and disks work like the others: they are listed as usb and can
+be installed to and started from.
 
 Options configure the installed system without prompting:
   --hostname NAME       write /etc/hostname
@@ -48,10 +47,21 @@ Options configure the installed system without prompting:
   --wallpaper NAME      background, as in man wm
 
 These settings end up in /etc/wm.conf, where autostart and login take yes or
-no. On x86_64 the boot loader sets the screen size from the gfxpayload line of
+no. The boot loader sets the screen size from the gfxpayload line of
 /boot/grubenv and falls back to auto when the display lacks the mode.
 
-Passwords are stored as salted SHA-256 hashes in /etc/shadow. su, passwd
-and may are installed setuid root. The installed root omits
+Passwords are stored as salted SHA-256 hashes in /etc/shadow. The installed
+root omits
 /bin/setup-xii. Take out the CD or USB stick before rebooting, or the machine
 may start the live system again.
+
+To move an installed system to a newer version:
+  cpkg update
+  cpkg install upgrade-xii        or cpkg upgrade, if it is installed
+  upgrade-xii
+  reboot
+It needs about 30 MiB of free space. /home, /usr/local, /var, the accounts and
+every file that is already in /etc stay as they are; everything else in /bin,
+/boot and /usr is replaced. The new system is unpacked beside the old one and
+taken into use by one rename, so after a power cut either the old or the new
+one starts. Commands that a new version no longer has are not removed.

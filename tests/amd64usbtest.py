@@ -13,6 +13,10 @@ class Usb(AMD64Guest):
     machine = ['-machine', 'q35,i8042=off', '-device', 'qemu-xhci,id=x', '-device', 'usb-kbd,bus=x.0', '-device', 'usb-mouse,bus=x.0']
 
 
+class Old(AMD64Guest):
+    machine = ['-machine', 'q35,i8042=off', '-device', 'usb-ehci,id=x', '-device', 'usb-kbd,bus=x.0,port=1', '-device', 'usb-mouse,bus=x.0,port=2']
+
+
 class Hub(AMD64Guest):
     machine = ['-machine', 'q35,i8042=off', '-device', 'nec-usb-xhci', '-device', 'qemu-xhci,id=x', '-device', 'usb-hub,bus=x.0,port=1',
                '-device', 'usb-hub,bus=x.0,port=1.3', '-device', 'usb-kbd,bus=x.0,port=1.3.2', '-device', 'usb-mouse,bus=x.0,port=1.1']
@@ -55,9 +59,7 @@ def sticks():
         assert text(vm, listing) == ''
         monitor(vm, 'device_add usb-hub,bus=x.0,port=4,id=hub')
         for name, port in ('first', '3'), ('second', '4.1'):
-            added = vm.qmp('human-monitor-command', {'command-line': f'drive_add 0 if=none,id={name},format=raw,file={t}/{name}.img'})
-            assert 'OK' in added, added
-            monitor(vm, f'device_add usb-storage,bus=x.0,port={port},drive={name},id={name}dev')
+            plug(vm, t, name, port)
             waitfor(vm, listing, ''.join(f'disk usb {n} MiB\n' for n in ((48,) if name == 'first' else (48, 64))))
         assert typed(vm, 'echo typing') == 'echo typing\ntyping\n'
         monitor(vm, 'device_del firstdev')
@@ -71,13 +73,45 @@ def sticks():
     print('USB sticks: plugged in, behind a hub, installed to, pulled out: PASS')
 
 
-def pulled():
+def plug(vm, t, name, port):
+    added = vm.qmp('human-monitor-command', {'command-line': f'drive_add 0 if=none,id={name},format=raw,file={t}/{name}.img'})
+    assert 'OK' in added, added
+    monitor(vm, f'device_add usb-storage,bus=x.0,port={port},drive={name},id={name}dev')
+
+
+def old():
+    listing = "grep '^disk usb' /kern/storage"
+    with tempfile.TemporaryDirectory() as t, Old(t) as vm:
+        for name, size in ('first', 48), ('second', 64):
+            with open(f'{t}/{name}.img', 'wb') as f:
+                f.truncate(size << 20)
+        vm.prompt()
+        assert devices(vm) == ['kbd usb', 'mouse usb']
+        assert typed(vm, 'echo usb 2') == 'echo usb 2\nusb 2\n'
+        plug(vm, t, 'first', 3)
+        waitfor(vm, listing, 'disk usb 48 MiB\n')
+        plug(vm, t, 'second', 4)
+        waitfor(vm, listing, 'disk usb 48 MiB\ndisk usb 64 MiB\n')
+        monitor(vm, 'device_del firstdev')
+        waitfor(vm, listing, 'disk usb 64 MiB\n')
+        monitor(vm, 'device_del seconddev')
+        waitfor(vm, listing, '')
+        monitor(vm, 'device_add usb-kbd,bus=x.0,port=3,id=more')
+        time.sleep(1)
+        assert typed(vm, 'echo plugged') == 'echo plugged\nplugged\n'
+        monitor(vm, 'device_del more')
+        time.sleep(.5)
+        assert typed(vm, 'echo still here') == 'echo still here\nstill here\n'
+    print('USB 2 controller: keyboard, mouse, sticks plugged in and pulled out: PASS')
+
+
+def pulled(controller):
     with tempfile.TemporaryDirectory() as t:
         disk = f'{t}/disk.img'
         with open(disk, 'wb') as f:
             f.truncate(200 << 20)
-        stick = '-device', 'qemu-xhci,id=x', '-drive', f'file={disk},format=raw,if=none,id=d', '-device', 'usb-storage,bus=x.0,port=2,drive=d,id=stick,bootindex=1', '-nic', 'none'
-        with Guest('-cdrom', 'dist/xii-amd64-dev.iso', '-boot', 'd', *stick[:-3], 'usb-storage,bus=x.0,port=2,drive=d,id=stick', *stick[-2:]) as g:
+        stick = '-device', f'{controller},id=x', '-drive', f'file={disk},format=raw,if=none,id=d', '-device', 'usb-storage,bus=x.0,port=2,drive=d,id=stick,bootindex=1', '-nic', 'none'
+        with Guest('-cdrom', 'dist/xii-amd64-dev.iso', '-boot', 'd', '-device', 'qemu-xhci,id=x', *stick[2:-3], 'usb-storage,bus=x.0,port=2,drive=d,id=stick', *stick[-2:]) as g:
             assert 'installed to disk 1.' in g.cmd('setup-xii --hostname stick')
         with Guest(*stick, '-monitor', 'none', '-qmp', f'unix:{t}/qmp,server=on,wait=off') as g:
             assert 'device usb\n' in g.cmd('cat /kern/storage')
@@ -88,12 +122,12 @@ def pulled():
             assert 'echoed' in g.cmd('echo echoed')
             keys.call('device_add', driver='usb-kbd', bus='x.0', port='3', id='late')
             assert 'echoed again' in g.cmd('echo echoed again')
-    print('USB stick with the running system pulled out: errors, no crash: PASS')
+    print(f'{controller} stick with the running system pulled out: errors, no crash: PASS')
 
 
 def main():
     with ThreadPoolExecutor() as pool:
-        for run in [pool.submit(sticks), pool.submit(pulled)]:
+        for run in [pool.submit(sticks), pool.submit(old), pool.submit(pulled, 'qemu-xhci'), pool.submit(pulled, 'usb-ehci')]:
             run.result()
     with tempfile.TemporaryDirectory() as t, Hub(t) as vm:
         vm.prompt()

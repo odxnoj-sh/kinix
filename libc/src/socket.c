@@ -71,6 +71,15 @@ void freeaddrinfo(struct addrinfo *r)
 {
     while(r){struct addrinfo *next=r->ai_next;free(r);r=next;}
 }
+static int unaddressed(void)
+{
+    char text[9]="";
+    int fd=open("/net/ip",O_RDONLY);
+    if(fd<0)return 0;
+    int n=read(fd,text,8);
+    close(fd);
+    return n==8&&!strcmp(text,"0.0.0.0 ");
+}
 int getaddrinfo(const char *name,const char *service,const struct addrinfo *hint,struct addrinfo **out)
 {
     unsigned port=0;
@@ -101,7 +110,8 @@ int getaddrinfo(const char *name,const char *service,const struct addrinfo *hint
     else if(!inet_pton(AF_INET,name,&ip)){
         if(flags&AI_NUMERICHOST)return EAI_NONAME;
         int fd=socket(AF_INET,SOCK_DGRAM,0);if(fd<0)return EAI_SYSTEM;
-        int r=call(13,fd,(unsigned long)name,(unsigned long)&ip,0,0,0);
+        int r;
+        for(int tries=0;(r=call(13,fd,(unsigned long)name,(unsigned long)&ip,0,0,0))<0&&tries<32&&unaddressed();tries++)usleep(250000);
         int saved=errno;close(fd);if(r<0){errno=saved;return errno==ENOENT?EAI_NONAME:EAI_SYSTEM;}
     }
     struct addrinfo **link=out;

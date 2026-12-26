@@ -1,3 +1,0 @@
-mkdir [-p] [-m mode] name ...
-Create directories. -p also creates missing parents and accepts directories
-that exist. -m sets the mode, octal or symbolic.

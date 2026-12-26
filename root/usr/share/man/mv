@@ -1,4 +1,3 @@
-mv source destination
-Rename a regular file or directory within the in-memory filesystem.
-An existing regular destination may be replaced; directory replacement and
-moving a directory into its own subtree are rejected.
+mv [-f] source ... dest
+Rename or move files and directories. With several sources dest is a
+directory. An existing file is replaced in one step. -f does not ask.

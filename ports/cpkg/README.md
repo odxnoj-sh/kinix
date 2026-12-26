@@ -25,9 +25,8 @@ terminated by LF:
 
     name|version|revision|arch|minabi|deps|license|description|size|archive-sha256|payload-sha256|https-url
 
-The architecture is `i686` or `x86_64` for a program and `any` for a data file.
-The client ignores programs for the other architecture, so one index can list
-both.
+The architecture is `x86_64` for a program and `any` for a data file. Older
+indexes also list `i686` programs; the client ignores them.
 
 Versions have three unsigned decimal components. Compare major, minor, patch,
 then revision numerically. Dependencies are comma-separated `name>=x.y.z`
@@ -43,7 +42,7 @@ MANIFEST (payload hash, space, relative payload pathname, LF), and
 blocks. A package holds one file. The client chooses the destination from the
 validated name. It rejects other entry types, additional entries and base
 command conflicts. Limits are 16 MiB compressed, 32 MiB expanded, 16 MiB per
-x86_64 program, 2 MiB per i686 program, 256 KiB per signed index and 511 bytes per record. Archives are
+program, 256 KiB per signed index and 511 bytes per record. Archives are
 unpacked as a stream, so their size is bounded by the disk, not by memory. Catalog and inventory entries are
 allocated as they are read rather than capped at a fixed count.
 
@@ -66,12 +65,10 @@ filesystem.
 
 ## Build and publish
 
-The client and the recipes live here, signed indexes and binary assets in
-[xii-packages](https://github.com/odxnoj-sh/xii-packages). The i686 samples are
-in recipes/. The sbase programs use the revision and
-license in ports/sbase/UPSTREAM.json and ports/sbase/LICENSE.
+The client lives here, signed indexes and binary assets in
+[xii-packages](https://github.com/odxnoj-sh/xii-packages).
 
-The x86_64 packages are described in ports/packages/packages.toml: a source
+The packages are described in ports/packages/packages.toml: a source
 with its URL, hash, version and license, and the programs built from it. After
 `make amd64`,
 
@@ -84,31 +81,9 @@ package in a guest. Name packages to do only those. The upstream archives
 stay in build/packages/archives; publish them and ports/packages next to
 binaries under the GPL.
 
-One index serves both architectures. To keep the i686 packages that are
-already published, append their records before signing with a higher sequence:
+Sign the records with a higher sequence than the published one:
 
-    curl -sL https://github.com/OWNER/xii-packages/releases/latest/download/index2 | grep -a '|i686|' >>build/packages/records
     python3 tools/cpkg.py sign stable SEQUENCE build/packages/records /private/release.pem build/packages/index
-
-For the i686 samples in recipes/, build the isolated sbase programs with
-`python3 tools/mxports.py --all --output-dir build/sbase-all`. Set SDK_BUILD
-to an existing KCC BearSSL build directory containing kcc, start.o and
-libc.mxa. Rebuild the client along with httpsget using
-`python3 tools/mxports.py --only bearssl --bearssl-archive /path/to/bearssl-0.6.tar.gz`
-and use the printed build directory as SDK_BUILD.
-
-    export SDK_BUILD=/absolute/path/to/build/ports/bearssl-BUILD
-    export REPO_URL=https://github.com/OWNER/xii-packages/releases/download/assets-1
-    mkdir -p build/recipes
-    export DOOM_BUILD=/absolute/path/to/build/ports/doom-BUILD
-    export FREEDOOM=/absolute/path/to/freedoom-0.13.0
-    sh ports/cpkg/recipes/build.sh build/recipes >build/recipes/records
-    python3 tools/cpkg.py sign stable 1 build/recipes/records /private/release.pem build/recipes/index
-
-DOOM_BUILD and FREEDOOM are optional. The first comes from
-`python3 tools/mxports.py --only doom --doom-archive /path/to/doomgeneric.tar.gz`,
-the second is the unpacked Freedoom release. Doom is GPL-2.0: publish the
-doomgeneric archive and ports/doom next to the binary.
 
 Keep the signing key outside all repositories. For a new repository the
 administrator can generate and export the key as follows:
@@ -121,7 +96,7 @@ Upload hash-named .cpkg files first, then publish the index. Never replace an
 existing package asset. One GitHub layout uses a versioned release for assets
 and its index, with the configured index URL ending in
 `/releases/latest/download/index2`. Systems older than 0.2 read the asset
-`index` and cannot run newer x86_64 programs: copy it to every new release
+`index` and cannot run newer programs: copy it to every new release
 unchanged. Example commands for an authorized publisher:
 
     cp build/packages/index index2
@@ -132,17 +107,11 @@ on that server by renaming it into place after uploading its assets.
 
 ## Verification
 
-From the OS tree with SDK_BUILD set, run:
+After `make amd64`:
 
-    make -j4 iso diskboot
-    CPKG_RAM=16 python3 tests/test.py --cpkg
-    make test
+    python3 tests/amd64cpkgtest.py
+    python3 tests/packagestest.py
 
-The package test installs a fresh disk image, provisions a temporary CA and
-repository key, and serves packages over local HTTPS. It exercises explicit
-and automatic installs, data packages, offline files, upgrades, rollback, removal, interruption,
-reboot recovery, resource exhaustion and rejection of invalid packages. Its
-private keys and disk image are temporary. `tests/amd64cpkgtest.py` covers
-several packages at a time on x86_64: parallel downloads through redirects,
-damaged and missing archives, and Ctrl-C. Run the package test with
-`CPKG_RAM=16`; the 8 MiB shell and graphical tests do not run cpkg.
+The first serves packages over local HTTPS with a temporary CA and key:
+several at a time, parallel downloads through redirects, damaged and missing
+archives, and Ctrl-C. The second installs, runs and removes the built ones.

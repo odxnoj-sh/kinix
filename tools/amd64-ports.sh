@@ -18,7 +18,7 @@ compile() {
 program() {
     name=$1
     shift
-    compile -nostdlib -no-pie -Wl,--build-id=none,--gc-sections,-s,-T,user/amd64/link.ld \
+    compile -nostdlib -no-pie -Wl,--build-id=none,--gc-sections,-s,-T,libc/src/link.ld \
         "$out/sdk/crt0.o" "$@" "$out/sdk/libc.a" -lgcc -o "$out/$name.elf.new"
     python3 -c 'import sys; f=open(sys.argv[1],"r+b"); f.seek(7); f.write(bytes((255,2)))' "$out/$name.elf.new"
     mv "$out/$name.elf.new" "$out/$name.elf"

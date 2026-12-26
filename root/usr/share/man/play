@@ -1,6 +1,5 @@
 play [-v percent] file ...
-Play WAV files through the sound card, and on x86_64 also MP3, Ogg Vorbis
-and FLAC. The name - reads standard input, so
+Play WAV files through the sound card, and MP3, Ogg Vorbis and FLAC. The name - reads standard input, so
 	httpget https://example.org/a.wav | play -
 plays a file while it downloads. -v sets the volume, 100 by default.
 WAV files hold integer PCM with 8, 16, 24 or 32 bits, one to eight channels and rates from

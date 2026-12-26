@@ -24,20 +24,9 @@ def main():
         verify(sb / name, info)
     assert set(s['xii_additions']) == {'XII.md'} | {
         p.relative_to(sb).as_posix() for p in (sb / 'glue').glob('*.c')}
-    pc = ROOT / 'ports/picolibc'
-    p = json.loads((pc / 'UPSTREAM.json').read_text())
-    for name, info in p['files'].items():
-        verify(pc / 'upstream' / name, info)
-    for name, sources in p['adapted_into'].items():
-        assert (ROOT / name).is_file(), name
-        assert set(sources) <= p['files'].keys(), sources
     assert (sb / 'LICENSE').read_bytes() == (ROOT / 'root/usr/share/sbase-license').read_bytes()
 
-
-    verify(pc / 'COPYING.picolibc', {'sha256': p['license_sha256']})
-    verify(ROOT / 'root/usr/share/picolibc-license', {'sha256': p['binary_notice_sha256']})
-    print(f'Pinned local provenance PASS: {len(s["files"])} sbase files, '
-          f'{len(s["xii_additions"])} glue/docs, {len(p["files"])} Picolibc files and licenses')
+    print(f'Pinned local provenance PASS: {len(s["files"])} sbase files and {len(s["xii_additions"])} changed copies')
 
 
 if __name__ == '__main__':

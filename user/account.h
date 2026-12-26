@@ -220,7 +220,7 @@ static inline int acc_type(char *b, int cap, int hidden)
 static inline char **acc_become(struct account *a)
 {
     static char home[128], user[64], shell[128];
-    static char *envp[] = { home, user, shell, "PATH=/bin:/usr/local/bin", "LANG=C", "TERM=xii", "TMPDIR=/tmp", 0 };
+    static char *envp[] = { home, user, shell, "ENV=/etc/shrc", "PATH=/bin:/usr/local/bin", "LANG=C", "TERM=xii", "TMPDIR=/tmp", 0 };
     const char *prefix[] = { "HOME=", "USER=", "SHELL=" };
     const char *value[] = { a->home, a->name, a->shell[0] ? a->shell : "/bin/sh" };
     uint ids[16];

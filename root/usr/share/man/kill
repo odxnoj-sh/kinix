@@ -1,4 +1,4 @@
-kill pid ...
-Terminate the listed processes. PIDs must be greater than 1.
-Returns 1 if any target cannot be terminated; 2 for missing arguments.
-This is forced termination, not POSIX signal selection.
+kill [-s signame | -num | -signame] pid ...
+kill -l [num]
+Send a signal, TERM by default. kill -9 cannot be caught. -l lists the names.
+In the shell kill also takes jobs, as in kill %1.

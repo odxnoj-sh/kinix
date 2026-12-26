@@ -21,21 +21,13 @@
 #define UNPACKED_MAX 33554432
 #define LINE 512
 #define WORKERS 6
-#ifdef __x86_64__
 #define PROGRAM_MAX 16777216
 #define ARCH "x86_64"
+#define NOLIST "no package list yet, run cpkg update"
 #define ABI 2
 #define ELF "\177ELF\2\1\1"
 #define EHDR 64
 #define MACHINE 62
-#else
-#define PROGRAM_MAX 2097152
-#define ARCH "i686"
-#define ABI 0
-#define ELF "\177ELF\1\1\1"
-#define EHDR 52
-#define MACHINE 3
-#endif
 struct pkg {char line[LINE],fields[LINE],*v[12];int version[4],visit,color,manual;char address[16];};
 static struct pkg *catalog,*installed,**order;
 static int nc,ni,no,catalogcap,installedcap,envcap,downgrade;
@@ -506,7 +498,7 @@ static void show(const char *text,int brief){
         if(text&&!has(p->v[0],text)&&!has(p->v[7],text))continue;
         hit[hits++]=p;if(a>name)name=a;if(b>version)version=b;
     }
-    if(!hits)fail(nc?"no package matches":"no packages for "ARCH" in the catalog, try cpkg update");
+    if(!hits)fail(nc?"no package matches":NOLIST);
     qsort(hit,hits,sizeof(*hit),byname);
     if(!brief){for(int i=0;i<hits;i++)printf("%-*s  %-*s  %s\n",name,hit[i]->v[0],version,hit[i]->v[1],hit[i]->v[7]);free(hit);return;}
     if(!tty){for(int i=0;i<hits;i++)puts(hit[i]->v[0]);free(hit);return;}
@@ -589,7 +581,7 @@ int main(int argc,char **argv){
         const char *file=0;
         for(int k=2;k<argc;k++){
             int i=find(catalog,nc,argv[k]);
-            if(i<0){char sum[65];if(argc>3||!exists(arg))fail("no such package, try cpkg update or cpkg search");hashfile(file=arg,sum);for(i=0;i<nc;i++)if(!strcmp(sum,catalog[i].v[9]))break;if(i==nc)fail("package absent from trusted catalog");}
+            if(i<0){char sum[65];if(argc>3||!exists(arg))fail(nc?"no such package":NOLIST);hashfile(file=arg,sum);for(i=0;i<nc;i++)if(!strcmp(sum,catalog[i].v[9]))break;if(i==nc)fail("package absent from trusted catalog");}
             resolve(&catalog[i],1);
         }
         install(file);return 0;
@@ -601,5 +593,5 @@ int main(int argc,char **argv){
         }
         install(0);return 0;
     }
-    fail("invalid command; see cpkg help");return 1;
+    fail("invalid command");return 1;
 }

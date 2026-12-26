@@ -3,7 +3,7 @@
 from pathlib import Path
 import subprocess,tempfile
 root=Path(__file__).resolve().parent.parent
-src=(root/'kernel/amd64/task.c').read_text()
+src=(root/'kernel/task.c').read_text()
 code=''.join(src[src.index(name):src.index('\n}\n',src.index(name))+3] for name in ('static void terminate_task','static long end_job'))
 shim=r'''#include <assert.h>
 #include <stdio.h>

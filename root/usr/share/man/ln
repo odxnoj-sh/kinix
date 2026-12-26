@@ -1,3 +1,4 @@
-ln source destination
-Create a hard link to an existing regular file. No symbolic links or options.
-Returns 1 on failure.
+ln [-f] [-L | -P | -s] target [name]
+ln [-f] [-L | -P | -s] target ... dir
+Make another name for a file. -s makes a symbolic link, which may point to a
+directory or to nothing. -f replaces an existing name.

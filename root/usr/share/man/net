@@ -7,8 +7,7 @@ Open /net/tcp/clone or /net/udp/clone and read the slot number. Keep the
 descriptor open while opening SLOT/ctl and SLOT/data. Write connect IP!PORT
 to ctl. TCP connects asynchronously. Data I/O blocks with a 10 s inactivity
 deadline. shutdown on TCP ctl closes the sending half. The last close
-releases the slot. Up to six connections share the protocol namespace, 64
-on x86_64.
+releases the slot. Up to 256 connections share the protocol namespace.
 ifconfig -l lists discovered interfaces with their medium. ifconfig ether0
 shows link and lease state. ifconfig ether0 dns ADDRESS selects the resolver.
 dhclient [-r] [interface] acquires or releases a lease.

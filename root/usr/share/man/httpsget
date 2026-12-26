@@ -10,7 +10,7 @@ tools/ca.py. Repeat -C to use other DER files instead of it.
 responses as they are. -a gives the address instead of asking DNS; the name
 is still checked. -R sets the redirect limit, 5 by default. A URL of -
 is read from standard input. HTTPS-to-HTTP redirects are rejected.
--k stays running for a program that fetches many pages, such as web and cpkg.
+-k stays running for a program that fetches many pages, such as stray and cpkg.
 Each request is a URL line, header lines and an empty line on standard input,
 then a body if there is a Content-Length line.
 Connections stay open between requests, to two servers at a time. The answer
