@@ -1,0 +1,121 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=us-ascii">
+<title>XII: kernel_panic</title>
+<link rel="shortcut icon" href="../../favicon.ico">
+</head>
+<body bgcolor="#ffffff" text="#000000" link="#000000" vlink="#000000" alink="#000000">
+
+<p><small>
+<a href="../../">xii</a> |
+<a href="https://github.com/odxnoj-sh/XII">code</a> |
+<a href="https://github.com/odxnoj-sh/XII/issues">bugs</a> |
+<a href="https://github.com/odxnoj-sh/xii-packages">packages</a> |
+<a href="https://github.com/odxnoj-sh/XII/blob/main/ROADMAP.md">plan</a>
+</small></p>
+
+<h1>XII <small><i>X11 WAS TAKEN</i></small></h1>
+
+<table border="0" cellpadding="4" width="100%">
+<tr>
+<td valign="top" width="130">
+<p><b>about:</b><br>
+<a href="../../copycat/">/copycat</a><br>
+<a href="../../propaganda/">/propaganda</a><br>
+<a href="../../releases/">/releases</a><br>
+<a href="../../twelve/">/twelve</a><br>
+<a href="../../who/">/who</a><br>
+</p>
+<p><b>howto:</b><br>
+<a href="../../wiki/">/wiki</a><br>
+</p>
+<p><b>complain:</b><br>
+<a href="https://github.com/odxnoj-sh/XII/issues">/issues</a><br>
+</p>
+</td>
+<td valign="top">
+<h2>kernel_panic</h2>
+
+<p>XII 0.3, 2026/12/27</p>
+
+<p><img src="../../img/kernel_panic.jpeg" width="640" height="420" border="1" alt="kernel_panic"></p>
+
+<h3>get it</h3>
+
+<p>
+<a href="https://github.com/odxnoj-sh/XII/releases/download/0.3/xii-0.3-amd64.iso">xii-0.3-amd64.iso</a> (49 MB) the cd<br>
+<a href="https://github.com/odxnoj-sh/XII/releases/download/0.3/xii-0.3-amd64.img">xii-0.3-amd64.img</a> (83 MB) a disk with XII on it
+</p>
+
+<p>to try it:</p>
+
+<pre>
+qemu-system-x86_64 -m 512M -cdrom xii-0.3-amd64.iso -boot d \
+    -nic user,model=e1000
+</pre>
+
+<p>you are root and there is no password. type <tt>wm</tt> for the windows and
+<tt>setup-xii</tt> to install it. the <a href="../../wiki/">wiki</a> has the rest.</p>
+
+<p>sha256:</p>
+
+<pre>
+2ba109eb9cbbe071ad267d5a57ca2fc823d721ae1347fb41fb411b2cec631595  xii-0.3-amd64.iso
+68987d714534e1fd840a9ee86ce7baae96a8c878aefe959f8449331d9a6ba3c1  xii-0.3-amd64.img
+</pre>
+
+<h3>what's new</h3>
+
+<p>it runs on a real computer now, a thinkpad t495s.</p>
+
+<ul>
+<li><b>32-bit</b>: gone, nobody used it. XII is 64-bit only
+<li><b>hardware</b>: the wi-fi driver finds the card on real laptops, usb 2 controllers work,
+two-finger scrolling for elantech touchpads
+<li><b>apex</b>: Ctrl-O takes orders. it can compile your file and jump to the error
+<li><b>wm</b>: the frames follow the color of the wallpaper
+<li><b>stray</b>: the browser has a name now, it was called <tt>web</tt>. you can pick the search
+engine: wiby, brave, duckduckgo, marginalia, mwmbl, rightdao, wikipedia or your own
+<li><b>speed</b>: a program that waits costs almost nothing. 500 waiting programs took 56% of a cpu, now 4%
+<li><b>cpkg</b>: works right after boot, it waits for the network
+</ul>
+
+<h3>fixed for normal users</h3>
+
+<p>XII was mostly tested as root, so a lot was broken when you were not root:</p>
+
+<ul>
+<li>copying a read-only file failed, and git with it
+<li><tt>may</tt> runs scripts, and the program really runs as root
+<li><tt>su</tt> and <tt>passwd</tt> work on the live cd
+<li>passwords are much harder to guess from <tt>/etc/shadow</tt>. set yours again to get the new kind
+<li>if the installer fails you can just run it again
+</ul>
+
+<h3>known problems</h3>
+
+<ul>
+<li>sound, usb 2 and two-finger scrolling are only tested in qemu. tell me in
+<a href="https://github.com/odxnoj-sh/XII/issues">/issues</a>
+<li>to get from 0.2 to 0.3 you have to install it again. <tt>upgrade-xii</tt> is not in the package
+list yet
+<li>copycat can't save network connections
+<li>you can only type ascii
+<li>usb 3 hubs don't work
+<li>no bluetooth
+</ul>
+</td>
+</tr>
+</table>
+
+<hr>
+<table border="0" width="100%">
+<tr>
+<td align="left"><small>powered by cat(1)</small></td>
+<td align="right"><small>ages: 12 &amp; up</small></td>
+</tr>
+</table>
+
+</body>
+</html>

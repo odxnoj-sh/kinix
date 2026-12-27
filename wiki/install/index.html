@@ -1,0 +1,121 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=us-ascii">
+<title>XII: installing</title>
+<link rel="shortcut icon" href="../../favicon.ico">
+</head>
+<body bgcolor="#ffffff" text="#000000" link="#000000" vlink="#000000" alink="#000000">
+
+<p><small>
+<a href="../../">xii</a> |
+<a href="https://github.com/odxnoj-sh/XII">code</a> |
+<a href="https://github.com/odxnoj-sh/XII/issues">bugs</a> |
+<a href="https://github.com/odxnoj-sh/xii-packages">packages</a> |
+<a href="https://github.com/odxnoj-sh/XII/blob/main/ROADMAP.md">plan</a>
+</small></p>
+
+<h1>XII <small><i>X11 WAS TAKEN</i></small></h1>
+
+<table border="0" cellpadding="4" width="100%">
+<tr>
+<td valign="top" width="130">
+<p><b>about:</b><br>
+<a href="../../copycat/">/copycat</a><br>
+<a href="../../propaganda/">/propaganda</a><br>
+<a href="../../releases/">/releases</a><br>
+<a href="../../twelve/">/twelve</a><br>
+<a href="../../who/">/who</a><br>
+</p>
+<p><b>howto:</b><br>
+<a href="../">/wiki</a><br>
+<a href="../shell/">/shell</a><br>
+<a href="../apex/">/apex</a><br>
+<a href="../windows/">/windows</a><br>
+<a href="../wifi/">/wifi</a><br>
+&raquo; <i>/install</i><br>
+<a href="../trouble/">/trouble</a><br>
+</p>
+<p><b>complain:</b><br>
+<a href="https://github.com/odxnoj-sh/XII/issues">/issues</a><br>
+</p>
+</td>
+<td valign="top">
+<h2>installing</h2>
+
+<p>start XII from the usb stick or the cd and type:</p>
+
+<pre>
+setup-xii
+</pre>
+
+<p>it asks short questions. when there is something in <tt>[brackets]</tt>, that is what you get if
+you only press enter. <b>nothing is written to your disk until you say y to the last question</b>,
+so you can walk through all of it and say n just to look.</p>
+
+<h3>the questions</h3>
+
+<p><b>Wi-Fi?</b> only shows up when you have a card it knows. see <a href="../wifi/">wi-fi</a>.</p>
+
+<p><b>the disk.</b> it lists them with their size and name, you type the number. look twice here. the
+usb stick you started from can be in that list too.</p>
+
+<p><b>where on the disk.</b></p>
+
+<pre>
+1  erase the whole disk
+2  keep the partitions and use the free space
+3  replace one partition
+</pre>
+
+<p>if there is something on the disk you love, it's 2 or 3, and you should have a copy of it
+somewhere else anyway.</p>
+
+<p><b>hostname:</b> the name of the computer. any name.</p>
+
+<p><b>root password:</b> if you press enter without a password, root is locked and nobody can log in
+as root. that is fine when you add a user who has <tt>may</tt>.</p>
+
+<p><b>user?</b> a normal account for you. passwords are asked twice.</p>
+
+<p><b>may?</b> <tt>may</tt> is a small sudo. say yes for yourself, then you can write
+<tt>may cpkg install git</tt>.</p>
+
+<p><b>window system.</b> the size of the screen, the wallpaper, and if the windows start by
+themselves.</p>
+
+<p>then it shows what it is going to do, and what will be erased. read that. type y. it takes some
+seconds. pull out the stick and type <tt>reboot</tt>.</p>
+
+<h3>next to another system</h3>
+
+<p>with 2 or 3 XII leaves the other partitions alone. on an old bios computer it does replace the
+boot code of that disk, and it tells you before. then the other system needs its own boot loader
+repaired to show up again. on uefi computers it doesn't touch that. if the other system keeps
+starting first, pick XII in the boot menu of the computer, or add it to your grub.</p>
+
+<h3>getting a new version</h3>
+
+<pre>
+cpkg update
+cpkg install upgrade-xii
+upgrade-xii
+reboot
+</pre>
+
+<p>your files, users, packages and settings stay. if the power goes out in the middle you still have
+one version that starts, the old one or the new one.</p>
+</td>
+</tr>
+</table>
+
+<hr>
+<table border="0" width="100%">
+<tr>
+<td align="left"><small>powered by cat(1)</small></td>
+<td align="right"><small>ages: 12 &amp; up</small></td>
+</tr>
+</table>
+
+</body>
+</html>

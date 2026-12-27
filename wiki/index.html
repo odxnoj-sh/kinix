@@ -29,6 +29,12 @@
 </p>
 <p><b>howto:</b><br>
 &raquo; <i>/wiki</i><br>
+<a href="shell/">/shell</a><br>
+<a href="apex/">/apex</a><br>
+<a href="windows/">/windows</a><br>
+<a href="wifi/">/wifi</a><br>
+<a href="install/">/install</a><br>
+<a href="trouble/">/trouble</a><br>
 </p>
 <p><b>complain:</b><br>
 <a href="https://github.com/odxnoj-sh/XII/issues">/issues</a><br>
@@ -37,70 +43,56 @@
 <td valign="top">
 <h2>wiki</h2>
 
-<h3>download</h3>
+<p>
+<a href="shell/">the shell</a><br>
+<a href="apex/">the editor</a><br>
+<a href="windows/">the windows</a><br>
+<a href="wifi/">wi-fi</a><br>
+<a href="install/">installing</a> it on a real computer<br>
+<a href="trouble/">when it breaks</a>
+</p>
 
-<p>the iso and the disk image are on the page of the
-<a href="../releases/make_it_work/">last release</a>.</p>
+<p>most of this is also inside XII: type <tt>man apex</tt> or <tt>man wifi</tt> if you have no
+internet yet.</p>
 
-<h3>build</h3>
+<h3>your first ten minutes</h3>
+
+<p>get the iso from the <a href="../releases/">releases</a>. put it on a usb stick or start it in
+qemu:</p>
 
 <pre>
-git clone https://github.com/odxnoj-sh/XII
-cd XII
-make amd64
-</pre>
-
-<p>the <a href="https://github.com/odxnoj-sh/XII#build">readme</a> says what you need installed. the first
-build downloads some stuff so it takes a while.</p>
-
-<h3>boot</h3>
-
-<pre>
-qemu-system-x86_64 -m 512M -cdrom dist/xii-amd64-dev.iso -boot d \
+qemu-system-x86_64 -m 512M -cdrom xii-0.3-amd64.iso -boot d \
     -serial stdio -monitor none -nic user,model=e1000 \
     -audiodev pa,id=a -device intel-hda -device hda-output,audiodev=a
 </pre>
 
-<p>or just <tt>make run</tt>.</p>
-
-<h3>things to type</h3>
+<p>nothing you do there touches your disk, so you can break it as much as you want. when you see
+<tt>#</tt> it is waiting for you. type these, one at a time:</p>
 
 <pre>
 fetch                 look at the cat
+help                  every command there is
 wm                    start the windows
-web 4chan.org         regret
-apex /etc/rc          edit a file
-cpkg update           get the package list
+stray 4chan.org       regret
+cpkg update           get the list of packages
+cpkg list             look at it
 cpkg install doom     install doom
-copycat 57 save       copy program 57 while it runs
-man calls             the 12 system calls
-man web               read the manual
+doom                  you know what this does
 </pre>
 
-<h3>windows</h3>
+<p>in <tt>help</tt>, a <tt>*</tt> behind a name means it has a manual, so <tt>man</tt> and that name
+will tell you more.</p>
 
-<p>right click for the menu, pick New and draw a window. same as rio.</p>
+<h3>build it yourself</h3>
 
 <pre>
-Super+Enter           new
-Super+Q               close
-Super+M               hide
-Super+C               save the window
-Super+Z               bring the last one back
-Super+J  Super+K      next, previous
-Super+R               reload the config
-Super+Shift+Q         quit
+git clone https://github.com/odxnoj-sh/XII
+cd XII
+make -j8
 </pre>
 
-<p>the config is <tt>.wmrc</tt> in your home, see <tt>man wm</tt>.</p>
-
-<h3>install</h3>
-
-<pre>
-setup-xii
-</pre>
-
-<p>take the cd out before you reboot.</p>
+<p>the <a href="https://github.com/odxnoj-sh/XII#build">readme</a> says what you need installed. the
+first build downloads some stuff so it takes a while. <tt>make run</tt> starts it.</p>
 
 <h3>questions</h3>
 

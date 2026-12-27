@@ -1,0 +1,137 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=us-ascii">
+<title>XII: the editor</title>
+<link rel="shortcut icon" href="../../favicon.ico">
+</head>
+<body bgcolor="#ffffff" text="#000000" link="#000000" vlink="#000000" alink="#000000">
+
+<p><small>
+<a href="../../">xii</a> |
+<a href="https://github.com/odxnoj-sh/XII">code</a> |
+<a href="https://github.com/odxnoj-sh/XII/issues">bugs</a> |
+<a href="https://github.com/odxnoj-sh/xii-packages">packages</a> |
+<a href="https://github.com/odxnoj-sh/XII/blob/main/ROADMAP.md">plan</a>
+</small></p>
+
+<h1>XII <small><i>X11 WAS TAKEN</i></small></h1>
+
+<table border="0" cellpadding="4" width="100%">
+<tr>
+<td valign="top" width="130">
+<p><b>about:</b><br>
+<a href="../../copycat/">/copycat</a><br>
+<a href="../../propaganda/">/propaganda</a><br>
+<a href="../../releases/">/releases</a><br>
+<a href="../../twelve/">/twelve</a><br>
+<a href="../../who/">/who</a><br>
+</p>
+<p><b>howto:</b><br>
+<a href="../">/wiki</a><br>
+<a href="../shell/">/shell</a><br>
+&raquo; <i>/apex</i><br>
+<a href="../windows/">/windows</a><br>
+<a href="../wifi/">/wifi</a><br>
+<a href="../install/">/install</a><br>
+<a href="../trouble/">/trouble</a><br>
+</p>
+<p><b>complain:</b><br>
+<a href="https://github.com/odxnoj-sh/XII/issues">/issues</a><br>
+</p>
+</td>
+<td valign="top">
+<h2>the editor</h2>
+
+<p><tt>apex</tt> edits files. it works like acme, the editor of plan 9: <b>every word on the
+screen can be used</b>. if a word is a command you can run it. if it is a file you can open it.</p>
+
+<pre>
+apex notes            open or start a file
+apex .                open this folder
+</pre>
+
+<h3>what you see</h3>
+
+<p>each file is a pane. the dark line on top of it is the tag, with some commands and the name of
+the file. the line at the bottom says where your cursor is. a <tt>*</tt> there means you have not
+saved.</p>
+
+<h3>the three buttons</h3>
+
+<p><b>left</b> puts the cursor somewhere, or selects when you drag.</p>
+
+<p><b>middle</b> runs what you click. click <tt>Put</tt> and it saves. write
+<tt>date</tt> anywhere in your file, click it with the middle button, and it runs. you can keep the
+commands you need inside your notes and just click them.</p>
+
+<p><b>right</b> opens what you click. a file name opens the file, a folder opens the folder. any
+other word is searched for in the file.</p>
+
+<h3>without a mouse</h3>
+
+<pre>
+Ctrl-S       save
+Ctrl-Z       undo          Ctrl-Y   redo
+Ctrl-Space   start selecting, now move with the arrows
+Ctrl-C       copy          Ctrl-X   cut         Ctrl-V   paste
+Ctrl-L       the right button, but at the cursor
+Ctrl-T       go to the next pane
+Ctrl-D       make this pane big, again to make it small
+Ctrl-G       help
+Ctrl-Q       leave
+</pre>
+
+<h3>orders</h3>
+
+<p>press Ctrl-O. the bottom line becomes <tt>order:</tt> and you say what you
+want.</p>
+
+<pre>
+120              go to line 120
+/cat             find cat. a / alone finds the next one
+|sort            sort the selected lines
+|sed s/cat/dog/g every cat becomes a dog
+&lt;date            write the date here
+&gt;wc              count the selection
+make             run make and show me the output
+New notes        open another file
+</pre>
+
+<p><tt>|</tt> takes what you selected, gives it to a command, and puts the answer back in the same
+place. if you selected nothing it takes the whole file. if the command fails, your text stays how it
+was.</p>
+
+<p>after Ctrl-O press Up and your last order comes back.</p>
+
+<h3>writing a program</h3>
+
+<p>open a C file, then:</p>
+
+<pre>
+Ctrl-O  kcc $1 -o t &amp;&amp; ./t
+</pre>
+
+<p><tt>$1</tt> is the file you are in. it compiles and runs, and the output comes in a new pane. if
+there is a mistake you will see something like <tt>t.c:5: error</tt>. put the cursor on that line,
+press enter, and you are on line 5 of t.c. fix it, Ctrl-S, then Ctrl-O, Up, enter to try again. the
+output goes into the same pane, so they don't pile up.</p>
+
+<h3>it won't close</h3>
+
+<p>it says <tt>not saved</tt>. it says that one time. if you close it again it believes you, and the
+text is gone.</p>
+</td>
+</tr>
+</table>
+
+<hr>
+<table border="0" width="100%">
+<tr>
+<td align="left"><small>powered by cat(1)</small></td>
+<td align="right"><small>ages: 12 &amp; up</small></td>
+</tr>
+</table>
+
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=us-ascii">
+<title>XII: wi-fi</title>
+<link rel="shortcut icon" href="../../favicon.ico">
+</head>
+<body bgcolor="#ffffff" text="#000000" link="#000000" vlink="#000000" alink="#000000">
+
+<p><small>
+<a href="../../">xii</a> |
+<a href="https://github.com/odxnoj-sh/XII">code</a> |
+<a href="https://github.com/odxnoj-sh/XII/issues">bugs</a> |
+<a href="https://github.com/odxnoj-sh/xii-packages">packages</a> |
+<a href="https://github.com/odxnoj-sh/XII/blob/main/ROADMAP.md">plan</a>
+</small></p>
+
+<h1>XII <small><i>X11 WAS TAKEN</i></small></h1>
+
+<table border="0" cellpadding="4" width="100%">
+<tr>
+<td valign="top" width="130">
+<p><b>about:</b><br>
+<a href="../../copycat/">/copycat</a><br>
+<a href="../../propaganda/">/propaganda</a><br>
+<a href="../../releases/">/releases</a><br>
+<a href="../../twelve/">/twelve</a><br>
+<a href="../../who/">/who</a><br>
+</p>
+<p><b>howto:</b><br>
+<a href="../">/wiki</a><br>
+<a href="../shell/">/shell</a><br>
+<a href="../apex/">/apex</a><br>
+<a href="../windows/">/windows</a><br>
+&raquo; <i>/wifi</i><br>
+<a href="../install/">/install</a><br>
+<a href="../trouble/">/trouble</a><br>
+</p>
+<p><b>complain:</b><br>
+<a href="https://github.com/odxnoj-sh/XII/issues">/issues</a><br>
+</p>
+</td>
+<td valign="top">
+<h2>wi-fi</h2>
+
+<pre>
+wifi join
+</pre>
+
+<p>it looks around for a few seconds and shows a list:</p>
+
+<pre>
+ 1   82%  wpa2   my home
+ 2   40%  open   cafe
+network:
+</pre>
+
+<p>type the number, then the password. you won't see the password while you type it, that is normal.
+when it says <tt>connected</tt> you are done, and next time it joins by itself.</p>
+
+<p>changed your mind? press enter without typing anything.</p>
+
+<h3>other things you can say</h3>
+
+<pre>
+wifi                        am i connected?
+wifi scan                   just look around
+wifi join "my home"         join by name, it asks for the password
+wifi forget "my home"       forget it
+wifi off                    turn the radio off
+</pre>
+
+<p>put quotes around the name if it has a space in it.</p>
+
+<h3>it says no working wireless card</h3>
+
+<p>XII knows the intel cards from about 2013 to 2019: 7260, 7265, 3160, 3165, 3168, 8260, 8265, 9260
+and 9560. if you have another one, use a cable or a usb stick to move files. most cables just
+work.</p>
+
+<p>if you do have one of these and it still doesn't work, <tt>cat /kern/log</tt> and look for a line
+that starts with <tt>iwm0</tt>. <a href="https://github.com/odxnoj-sh/XII/issues">send me</a> that
+line please.</p>
+
+<h3>it says wrong password or no answer</h3>
+
+<p>the card can't tell those two apart. try the password again first, then try closer to the
+router. school and work networks that want a user name don't work yet.</p>
+</td>
+</tr>
+</table>
+
+<hr>
+<table border="0" width="100%">
+<tr>
+<td align="left"><small>powered by cat(1)</small></td>
+<td align="right"><small>ages: 12 &amp; up</small></td>
+</tr>
+</table>
+
+</body>
+</html>

@@ -1,0 +1,123 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=us-ascii">
+<title>XII: the shell</title>
+<link rel="shortcut icon" href="../../favicon.ico">
+</head>
+<body bgcolor="#ffffff" text="#000000" link="#000000" vlink="#000000" alink="#000000">
+
+<p><small>
+<a href="../../">xii</a> |
+<a href="https://github.com/odxnoj-sh/XII">code</a> |
+<a href="https://github.com/odxnoj-sh/XII/issues">bugs</a> |
+<a href="https://github.com/odxnoj-sh/xii-packages">packages</a> |
+<a href="https://github.com/odxnoj-sh/XII/blob/main/ROADMAP.md">plan</a>
+</small></p>
+
+<h1>XII <small><i>X11 WAS TAKEN</i></small></h1>
+
+<table border="0" cellpadding="4" width="100%">
+<tr>
+<td valign="top" width="130">
+<p><b>about:</b><br>
+<a href="../../copycat/">/copycat</a><br>
+<a href="../../propaganda/">/propaganda</a><br>
+<a href="../../releases/">/releases</a><br>
+<a href="../../twelve/">/twelve</a><br>
+<a href="../../who/">/who</a><br>
+</p>
+<p><b>howto:</b><br>
+<a href="../">/wiki</a><br>
+&raquo; <i>/shell</i><br>
+<a href="../apex/">/apex</a><br>
+<a href="../windows/">/windows</a><br>
+<a href="../wifi/">/wifi</a><br>
+<a href="../install/">/install</a><br>
+<a href="../trouble/">/trouble</a><br>
+</p>
+<p><b>complain:</b><br>
+<a href="https://github.com/odxnoj-sh/XII/issues">/issues</a><br>
+</p>
+</td>
+<td valign="top">
+<h2>the shell</h2>
+
+<p>the shell is the thing with the <tt>#</tt>. you type a command, press enter, and it runs. the
+<tt>#</tt> means you are root and can break everything. a <tt>$</tt> means you are a normal user.</p>
+
+<p>it doesn't show you which folder you are in. <tt>pwd</tt> tells you.</p>
+
+<h3>less typing</h3>
+
+<pre>
+Tab          finish the name for me
+Up           the last command, press again for older ones
+Ctrl-R       search everything i ever typed
+Ctrl-A       jump to the start of the line
+Ctrl-E       jump to the end
+Ctrl-W       delete the last word
+Ctrl-U       delete the whole line
+Ctrl-C       stop what is running
+Ctrl-Z       pause it. fg brings it back, bg lets it run behind you
+</pre>
+
+<p>Tab and Ctrl-R are the two worth learning first. for Ctrl-R you press it, type a piece of the old
+command, and enter runs it. it remembers over reboots, in the file <tt>.history</tt> in your
+home.</p>
+
+<h3>glue commands together</h3>
+
+<p><tt>|</tt> gives the output of one to the next.</p>
+
+<pre>
+ls /bin | wc -l              count the commands
+ps | grep sleep              find a program
+sort names | uniq &gt; clean    write the result to a file
+make 2&gt;&amp;1 | tail             only the end of a long output
+</pre>
+
+<p><tt>&gt;</tt> replaces the file without asking. <tt>&gt;&gt;</tt> adds to its end.</p>
+
+<h3>make it yours</h3>
+
+<p>every shell reads the file <tt>.shrc</tt> in your home when it starts. put what you like in it.
+for example, if you do want to see the folder, open it with <tt>apex ~/.shrc</tt> and write:</p>
+
+<pre>
+PS1='\w \$ '
+</pre>
+
+<p>open a new shell and the folder is in front of the <tt>$</tt>. short names for long commands go there
+too:</p>
+
+<pre>
+alias ll='ls -l'
+alias gs='git status'
+</pre>
+
+<h3>ask the kernel</h3>
+
+<p>a lot of things in XII are files. you don't need a special program, just read them.</p>
+
+<pre>
+cat /kern/log                what happened while it started
+cat /kern/devices            what is in this computer
+cat /kern/partitions         the disks
+cat /net/wifi                the wi-fi
+echo reboot &gt;/kern/power     yes, this reboots
+</pre>
+</td>
+</tr>
+</table>
+
+<hr>
+<table border="0" width="100%">
+<tr>
+<td align="left"><small>powered by cat(1)</small></td>
+<td align="right"><small>ages: 12 &amp; up</small></td>
+</tr>
+</table>
+
+</body>
+</html>

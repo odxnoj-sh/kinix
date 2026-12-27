@@ -1,0 +1,102 @@
+<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 3.2 Final//EN">
+<html>
+<head>
+<meta http-equiv="Content-Type" content="text/html; charset=us-ascii">
+<title>XII: when it breaks</title>
+<link rel="shortcut icon" href="../../favicon.ico">
+</head>
+<body bgcolor="#ffffff" text="#000000" link="#000000" vlink="#000000" alink="#000000">
+
+<p><small>
+<a href="../../">xii</a> |
+<a href="https://github.com/odxnoj-sh/XII">code</a> |
+<a href="https://github.com/odxnoj-sh/XII/issues">bugs</a> |
+<a href="https://github.com/odxnoj-sh/xii-packages">packages</a> |
+<a href="https://github.com/odxnoj-sh/XII/blob/main/ROADMAP.md">plan</a>
+</small></p>
+
+<h1>XII <small><i>X11 WAS TAKEN</i></small></h1>
+
+<table border="0" cellpadding="4" width="100%">
+<tr>
+<td valign="top" width="130">
+<p><b>about:</b><br>
+<a href="../../copycat/">/copycat</a><br>
+<a href="../../propaganda/">/propaganda</a><br>
+<a href="../../releases/">/releases</a><br>
+<a href="../../twelve/">/twelve</a><br>
+<a href="../../who/">/who</a><br>
+</p>
+<p><b>howto:</b><br>
+<a href="../">/wiki</a><br>
+<a href="../shell/">/shell</a><br>
+<a href="../apex/">/apex</a><br>
+<a href="../windows/">/windows</a><br>
+<a href="../wifi/">/wifi</a><br>
+<a href="../install/">/install</a><br>
+&raquo; <i>/trouble</i><br>
+</p>
+<p><b>complain:</b><br>
+<a href="https://github.com/odxnoj-sh/XII/issues">/issues</a><br>
+</p>
+</td>
+<td valign="top">
+<h2>when it breaks</h2>
+
+<h3>a program hangs</h3>
+
+<p>Ctrl-C. if it doesn't care, open another window:</p>
+
+<pre>
+ps                    find its number
+kill 57               ask it to stop
+kill -9 57            don't ask
+</pre>
+
+<h3>the screen is full of garbage</h3>
+
+<p>some program printed a binary file. type <tt>stty sane</tt> and enter, even if you can't see
+yourself typing, then <tt>clear</tt>.</p>
+
+<h3>the disk is full</h3>
+
+<pre>
+df                    how full
+du -s /home/*         what is big
+cpkg clean            delete the downloaded packages, they stay installed
+</pre>
+
+<h3>something says not found</h3>
+
+<p>the command isn't there. <tt>cpkg search vim</tt> shows if there is a package for it.</p>
+
+<h3>my hardware doesn't work</h3>
+
+<pre>
+cat /kern/log
+cat /kern/pci
+</pre>
+
+<p>the first one is what the kernel said while it started, the second one is everything that is in
+your computer. put both in an <a href="https://github.com/odxnoj-sh/XII/issues">issue</a> with the
+name of the computer. a photo of the screen is fine too.</p>
+
+<h3>it doesn't start anymore</h3>
+
+<p>start the usb stick you installed it from. your disk is still there and
+<tt>cat /kern/partitions</tt> shows it. you can install again with option 3 on the same partition,
+but that erases it, so ask in an issue first if there is something on it you need.</p>
+</td>
+</tr>
+</table>
+
+<hr>
+<table border="0" width="100%">
+<tr>
+<td align="left"><small>powered by cat(1)</small></td>
+<td align="right"><small>ages: 12 &amp; up</small></td>
+</tr>
+</table>
+
+</body>
+</html>
